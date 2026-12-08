@@ -1,0 +1,124 @@
+name: ${pluginName}
+version: ${version}
+main: net.revon.revonmines.RevonMines
+api-version: '1.21'
+authors: [ Revon MC, CatalysmRL (C4t4lysm) ]
+description: ${description}
+load: POSTWORLD
+depend: [ WorldEdit ]
+softdepend: [ PlaceholderAPI , Multiverse-Core , Vault , Skript ]
+
+# Commands are registered with Brigadier in code (/revonmines, alias /rm).
+# Every command uses revonmines.<command>. Mine commands also accept revonmines.<command>.<mine>
+# to grant the command for a single mine only.
+
+permissions:
+  revonmines.*:
+    description: Grants access to every command. revonmines-admin.rules and revonmines-admin.nbt are separate (they give console access, so grant them on purpose), and so is revonmines.bypass.requirements.
+    default: op
+    children:
+      revonmines.admin: true
+      revonmines.help: true
+      revonmines.list: true
+      revonmines.info: true
+      revonmines.create: true
+      revonmines.delete: true
+      revonmines.rename: true
+      revonmines.displayname: true
+      revonmines.redefine: true
+      revonmines.region: true
+      revonmines.pattern: true
+      revonmines.set: true
+      revonmines.unset: true
+      revonmines.reset: true
+      revonmines.teleport: true
+      revonmines.timer: true
+      revonmines.resetpercentage: true
+      revonmines.gui: true
+      revonmines.settings: true
+      revonmines.reload: true
+      revonmines.item: true
+      revonmines.confirm: true
+      revonmines.undo: true
+      revonmines.redo: true
+  revonmines.admin:
+    description: Lets you target every mine at once with *.
+    default: op
+  revonmines.bypass.requirements:
+    description: Lets you break mine blocks without meeting a mine's break-requires. Not part of revonmines.*.
+    default: false
+  revonmines.help:
+    description: Lets you list all mine commands.
+    default: op
+  revonmines.list:
+    description: Lets you list all mines.
+    default: op
+  revonmines.info:
+    description: Lets you see a mine's regions, variants and state.
+    default: op
+  revonmines.create:
+    description: Lets you create mines.
+    default: op
+  revonmines.delete:
+    description: Lets you delete mines.
+    default: op
+  revonmines.rename:
+    description: Lets you rename a mine.
+    default: op
+  revonmines.displayname:
+    description: Lets you set the display name of a mine.
+    default: op
+  revonmines.redefine:
+    description: Lets you set a region to your selection.
+    default: op
+  revonmines.pattern:
+    description: Lets you fill steps with WorldEdit patterns.
+    default: op
+  revonmines.region:
+    description: Lets you add and remove regions of a mine.
+    default: op
+  revonmines.set:
+    description: Lets you add blocks, steps and drops to a mine (rules need revonmines-admin.rules).
+    default: op
+  revonmines-admin.rules:
+    description: Lets you edit the rules of a mine in the GUI. Rules can run console commands, so only give this to people you would give console access.
+    default: op
+  revonmines-admin.nbt:
+    description: Lets you use blocks with NBT in /rm set and /rm pattern. NBT can hold commands (command blocks, signs), so only give this to people you would give console access.
+    default: op
+  revonmines.unset:
+    description: Lets you remove blocks from a mine.
+    default: op
+  revonmines.reset:
+    description: Lets you reset a mine.
+    default: op
+  revonmines.teleport:
+    description: Lets you teleport to a mine.
+    default: op
+  revonmines.timer:
+    description: Lets you set how often a mine resets.
+    default: op
+  revonmines.resetpercentage:
+    description: Lets you reset a mine by blocks left.
+    default: op
+  revonmines.gui:
+    description: Lets you open the mine menus. Changes need the permission of the matching command.
+    default: op
+  revonmines.settings:
+    description: Lets you change mine settings in the GUI (messages, teleport, drops).
+    default: op
+  revonmines.reload:
+    description: Lets you reload all mine files.
+    default: op
+  revonmines.item:
+    description: Lets you save, give and delete library items.
+    default: op
+  revonmines.confirm:
+    description: Lets you confirm actions on many mines.
+    default: op
+  revonmines.undo:
+    description: Lets you undo your changes.
+    default: op
+  revonmines.redo:
+    description: Lets you redo undone changes.
+    default: op

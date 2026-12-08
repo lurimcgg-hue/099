@@ -1,0 +1,443 @@
+package net.revon.revonmines.lang;
+
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.ComponentLike;
+import net.kyori.adventure.text.minimessage.tag.Tag;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
+import org.bukkit.command.CommandSender;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * A text in the language files ({@code lang/en.yml}) with its named placeholders. Arguments are given in the order
+ * the placeholders are declared; a {@link Component} argument keeps its formatting, anything else is inserted as
+ * plain text (so player input can't inject formatting). A unit test checks every key exists in the bundled files.
+ */
+public final class Message {
+
+    private static final List<Message> ALL = new ArrayList<>();
+
+    // ---- Errors ----
+    public static final Message SAVE_FAILED = of("error.save-failed", "mine");
+    public static final Message DELETE_FAILED = of("error.delete-failed", "mine");
+    public static final Message ONLY_PLAYERS = of("error.only-players");
+    public static final Message NO_PERMISSION = of("error.no-permission");
+    public static final Message NO_NBT_PERMISSION = of("error.no-nbt-permission");
+    public static final Message NO_MINES = of("error.no-mines");
+    public static final Message MINE_NOT_EXISTS = of("error.mine-not-found");
+    public static final Message INVALID_TARGET = of("error.invalid-target", "target");
+    public static final Message NO_PENDING_CONFIRMATION = of("error.no-pending-confirmation");
+    public static final Message COMMAND_ERROR = of("error.command-failed", "target");
+
+    // ---- Generic commands ----
+    public static final Message HELP_HEADER = of("command.help.header", "version");
+    public static final Message HELP_ENTRY = of("command.help.entry", "usage", "description");
+    public static final Message HELP_BANNER = of("command.help.banner", "version");
+    public static final Message HELP_DESCRIPTION = of("command.help.description");
+    public static final Message HELP_USAGE = of("command.help.usage");
+
+    public static final Message LIST_HEADER = of("command.list.header");
+    public static final Message LIST_ENTRY = of("command.list.entry", "mine", "display-name", "percent");
+    public static final Message LIST_ENTRY_SUSPENDED = of("command.list.entry-suspended", "mine", "display-name",
+            "problems");
+    public static final Message LIST_ENTRY_BROKEN = of("command.list.entry-broken", "mine");
+    public static final Message LIST_DESCRIPTION = of("command.list.description");
+    public static final Message LIST_USAGE = of("command.list.usage");
+
+    public static final Message RELOAD_SUCCESS = of("command.reload.success", "count");
+    public static final Message RELOAD_PROBLEMS = of("command.reload.problems", "count", "files");
+    public static final Message RELOAD_SUSPENDED = of("command.reload.suspended", "mine");
+    public static final Message RELOAD_BROKEN = of("command.reload.broken", "mine");
+    public static final Message RELOAD_PROBLEM = of("command.reload.problem", "problem");
+    public static final Message RELOAD_MORE = of("command.reload.more", "count");
+    public static final Message RELOAD_MINE_LOADED = of("command.reload.mine-loaded", "mine");
+    public static final Message RELOAD_MINE_REMOVED = of("command.reload.mine-removed", "mine");
+    public static final Message RELOAD_MINE_NOT_FOUND = of("command.reload.mine-not-found", "mine");
+    public static final Message RELOAD_DEFAULTS = of("command.reload.defaults");
+    public static final Message RELOAD_ITEMS = of("command.reload.items");
+    public static final Message RELOAD_RULES = of("command.reload.rules");
+    public static final Message RELOAD_LANG = of("command.reload.lang");
+    public static final Message RELOAD_DESCRIPTION = of("command.reload.description");
+    public static final Message RELOAD_USAGE = of("command.reload.usage");
+
+    public static final Message ITEM_LIST_HEADER = of("command.item.list-header");
+    public static final Message ITEM_LIST_ENTRY = of("command.item.list-entry", "name", "item");
+    public static final Message ITEM_LIST_EMPTY = of("command.item.list-empty");
+    public static final Message ITEM_SAVED = of("command.item.saved", "name");
+    public static final Message ITEM_REPLACED = of("command.item.replaced", "name");
+    public static final Message ITEM_DELETED = of("command.item.deleted", "name");
+    public static final Message ITEM_GIVEN = of("command.item.given", "amount", "name", "player");
+    public static final Message ITEM_NOT_FOUND = of("command.item.not-found", "name");
+    public static final Message ITEM_INVALID_NAME = of("command.item.invalid-name", "name");
+    public static final Message ITEM_EMPTY_HAND = of("command.item.empty-hand");
+    public static final Message ITEM_DESCRIPTION = of("command.item.description");
+    public static final Message ITEM_USAGE = of("command.item.usage");
+
+    public static final Message CONFIRM_HEADER = of("command.confirm.header", "count");
+    public static final Message CONFIRM_FOOTER = of("command.confirm.footer");
+    public static final Message CONFIRM_DESCRIPTION = of("command.confirm.description");
+    public static final Message CONFIRM_USAGE = of("command.confirm.usage");
+
+    public static final Message UNDO_EMPTY = of("command.undo.empty");
+    public static final Message UNDO_SUCCESS = of("command.undo.success", "count", "change");
+    public static final Message UNDO_DESCRIPTION = of("command.undo.description");
+    public static final Message UNDO_USAGE = of("command.undo.usage");
+
+    public static final Message REDO_EMPTY = of("command.redo.empty");
+    public static final Message REDO_SUCCESS = of("command.redo.success", "count", "change");
+    public static final Message REDO_DESCRIPTION = of("command.redo.description");
+    public static final Message REDO_USAGE = of("command.redo.usage");
+
+    // ---- Mine commands ----
+    public static final Message CREATE_MINE_EXISTS = of("command.create.mine-exists", "mine");
+    public static final Message CREATE_INCOMPLETE_REGION = of("command.create.incomplete-region");
+    public static final Message CREATE_UNSUPPORTED_SELECTION = of("command.create.unsupported-selection");
+    public static final Message CREATE_INVALID_NAME = of("command.create.invalid-name");
+    public static final Message CREATE_INVALID_SCHEMATIC = of("command.create.invalid-schematic", "schematic");
+    public static final Message CREATE_SUCCESS = of("command.create.success", "mine");
+    public static final Message CREATE_DESCRIPTION = of("command.create.description");
+    public static final Message CREATE_USAGE = of("command.create.usage");
+
+    public static final Message DELETE_SUCCESS = of("command.delete.success", "mine");
+    public static final Message DELETE_DESCRIPTION = of("command.delete.description");
+    public static final Message DELETE_USAGE = of("command.delete.usage");
+
+    public static final Message RENAME_SUCCESS = of("command.rename.success", "mine", "new-name");
+    public static final Message RENAME_DESCRIPTION = of("command.rename.description");
+    public static final Message RENAME_USAGE = of("command.rename.usage");
+
+    public static final Message DISPLAYNAME_SUCCESS = of("command.displayname.success", "mine", "display-name");
+    public static final Message DISPLAYNAME_DESCRIPTION = of("command.displayname.description");
+    public static final Message DISPLAYNAME_USAGE = of("command.displayname.usage");
+
+    public static final Message INFO_HEADER = of("command.info.header", "mine", "display-name");
+    public static final Message INFO_REGION = of("command.info.region", "region", "shape", "world");
+    public static final Message INFO_VARIANT = of("command.info.variant", "variant", "weight", "steps");
+    public static final Message INFO_STEP = of("command.info.step", "region", "content");
+    public static final Message INFO_RESET = of("command.info.reset", "conditions");
+    public static final Message INFO_STATE = of("command.info.state", "left", "total", "percent", "last", "next");
+    public static final Message INFO_PROBLEM = of("command.info.problem", "problem");
+    public static final Message INFO_TIME_NEVER = of("command.info.time.never");
+    public static final Message INFO_TIME_AGO = of("command.info.time.ago", "time");
+    public static final Message INFO_TIME_IN = of("command.info.time.in", "time");
+    public static final Message INFO_TIME_RESETTING = of("command.info.time.resetting");
+    public static final Message INFO_TIME_NONE = of("command.info.time.none");
+    public static final Message INFO_RESET_MANUAL = of("command.info.reset-conditions.manual");
+    public static final Message INFO_RESET_TIMER = of("command.info.reset-conditions.timer", "time");
+    public static final Message INFO_RESET_REMAINING = of("command.info.reset-conditions.remaining", "percent");
+    public static final Message INFO_CONTENT_EMPTY = of("command.info.content.empty");
+    public static final Message INFO_CONTENT_PATTERN = of("command.info.content.pattern", "pattern");
+    public static final Message INFO_CONTENT_SCHEMATIC = of("command.info.content.schematic");
+    public static final Message INFO_DESCRIPTION = of("command.info.description");
+    public static final Message INFO_USAGE = of("command.info.usage");
+
+    public static final Message RESET_SUCCESS = of("command.reset.success", "mine");
+    public static final Message RESET_ALREADY = of("command.reset.already-resetting", "mine");
+    public static final Message RESET_CANCELLED = of("command.reset.cancelled", "mine");
+    public static final Message RESET_FAILED = of("command.reset.failed", "mine", "reason");
+    public static final Message RESET_DESCRIPTION = of("command.reset.description");
+    public static final Message RESET_USAGE = of("command.reset.usage");
+
+    public static final Message SET_INVALID_BLOCKSTATE = of("command.set.invalid-block", "block");
+    public static final Message SET_PATTERN_STEP = of("command.set.pattern-step", "target");
+    public static final Message SET_NO_STEP = of("command.set.no-step", "target");
+    public static final Message SET_SUCCESS = of("command.set.success", "target", "block", "chance", "total");
+    public static final Message SET_DESCRIPTION = of("command.set.description");
+    public static final Message SET_USAGE = of("command.set.usage");
+
+    public static final Message UNSET_NOT_FOUND = of("command.unset.not-found", "target", "block");
+    public static final Message UNSET_SUCCESS = of("command.unset.success", "target", "block");
+    public static final Message UNSET_DESCRIPTION = of("command.unset.description");
+    public static final Message UNSET_USAGE = of("command.unset.usage");
+
+    public static final Message REGION_ADDED = of("command.region.added", "mine", "region", "type");
+    public static final Message REGION_REMOVED = of("command.region.removed", "mine", "region");
+    public static final Message REGION_EXISTS = of("command.region.exists", "mine", "region");
+    public static final Message REGION_LAST = of("command.region.last", "mine");
+    public static final Message REGION_IN_USE = of("command.region.in-use", "region", "variants");
+    public static final Message REGION_DESCRIPTION = of("command.region.description");
+    public static final Message REGION_USAGE = of("command.region.usage");
+    public static final Message PATTERN_SUCCESS = of("command.pattern.success", "target", "pattern");
+    public static final Message PATTERN_ADDED = of("command.pattern.added", "mine", "variant", "region", "pattern");
+    public static final Message PATTERN_INVALID = of("command.pattern.invalid", "pattern", "reason");
+    public static final Message PATTERN_DESCRIPTION = of("command.pattern.description");
+    public static final Message PATTERN_USAGE = of("command.pattern.usage");
+
+    public static final Message REDEFINE_SUCCESS = of("command.redefine.success", "region");
+    public static final Message REDEFINE_DESCRIPTION = of("command.redefine.description");
+    public static final Message REDEFINE_USAGE = of("command.redefine.usage");
+
+    public static final Message TIMER_INVALID_FORMAT = of("command.timer.invalid-time", "time");
+    public static final Message TIMER_SUCCESS = of("command.timer.success", "mine", "time");
+    public static final Message TIMER_OFF = of("command.timer.disabled", "mine");
+    public static final Message TIMER_DESCRIPTION = of("command.timer.description");
+    public static final Message TIMER_USAGE = of("command.timer.usage");
+
+    public static final Message RESETPERCENTAGE_SUCCESS = of("command.resetpercentage.success", "mine", "percent");
+    public static final Message RESETPERCENTAGE_OFF = of("command.resetpercentage.disabled", "mine");
+    public static final Message RESETPERCENTAGE_DESCRIPTION = of("command.resetpercentage.description");
+    public static final Message RESETPERCENTAGE_USAGE = of("command.resetpercentage.usage");
+
+    public static final Message TELEPORT_SUCCESS = of("command.teleport.success", "mine");
+    public static final Message TELEPORT_SUCCESS_OTHER = of("command.teleport.success-other", "player", "mine");
+    public static final Message TELEPORT_FAILED = of("command.teleport.failed", "mine", "reason");
+    public static final Message TELEPORT_DESCRIPTION = of("command.teleport.description");
+    public static final Message TELEPORT_USAGE = of("command.teleport.usage");
+
+
+    // ---- GUI (item texts are in gui/Icons) ----
+    public static final Message GUI_TITLE_LIST = of("gui.list.title");
+    public static final Message GUI_TITLE_MINE = of("gui.mine.title", "mine");
+    public static final Message GUI_TITLE_RESET_CONDITIONS = of("gui.reset-conditions.title", "mine");
+    public static final Message GUI_TITLE_SETTINGS = of("gui.settings.title", "mine");
+    public static final Message GUI_TITLE_CONFIRM = of("gui.confirm.title");
+    public static final Message GUI_ON = of("gui.value.enabled");
+    public static final Message GUI_OFF = of("gui.value.disabled");
+    public static final Message GUI_SOURCE_MINE = of("gui.value.source-mine");
+    public static final Message GUI_SOURCE_DEFAULTS = of("gui.value.source-defaults");
+    public static final Message GUI_ICON_OWN = of("gui.value.icon-own");
+    public static final Message GUI_ICON_AUTO = of("gui.value.icon-auto");
+    public static final Message GUI_TELEPORT_TOP = of("gui.value.teleport-top");
+    public static final Message GUI_TELEPORT_NONE = of("gui.value.teleport-none");
+    public static final Message GUI_TELEPORT_LOCATION = of("gui.value.teleport-location", "location");
+    public static final Message GUI_DROPS_GROUND = of("gui.value.drops-ground");
+    public static final Message GUI_DROPS_INVENTORY = of("gui.value.drops-inventory");
+    public static final Message GUI_HIT_DISPLAY_TEXT = of("gui.value.hit-display-text");
+    public static final Message GUI_HIT_DISPLAY_BOSSBAR = of("gui.value.hit-display-bossbar");
+    public static final Message GUI_HIT_DISPLAY_ACTIONBAR = of("gui.value.hit-display-actionbar");
+    public static final Message GUI_HIT_DISPLAY_NONE = of("gui.value.hit-display-none");
+    public static final Message GUI_COUNTDOWN_ACTIONBAR = of("gui.value.countdown-actionbar");
+    public static final Message GUI_COUNTDOWN_BOSSBAR = of("gui.value.countdown-bossbar");
+    public static final Message GUI_COUNTDOWN_NONE = of("gui.value.countdown-none");
+    public static final Message GUI_INPUT_HINT = of("gui.input.hint", "cancel");
+    public static final Message GUI_INPUT_CANCELLED = of("gui.input.cancelled");
+    public static final Message GUI_INPUT_TIMEOUT = of("gui.input.timeout");
+    public static final Message GUI_PROMPT_TIMER = of("gui.input.timer");
+    public static final Message GUI_PROMPT_REMAINING = of("gui.input.remaining-below");
+    public static final Message GUI_PROMPT_WARNING_TIMES = of("gui.input.warning-times");
+    public static final Message GUI_PROMPT_DISPLAY_NAME = of("gui.input.display-name");
+    public static final Message GUI_PROMPT_RENAME = of("gui.input.rename");
+    public static final Message GUI_INVALID_TIMES = of("gui.input.invalid-times", "input");
+    public static final Message GUI_TITLE_VARIANTS = of("gui.variants.title", "mine");
+    public static final Message GUI_TITLE_VARIANT = of("gui.variant.title", "mine", "variant");
+    public static final Message GUI_TITLE_REGIONS = of("gui.regions.title", "mine");
+    public static final Message GUI_TITLE_REGIONS_EDIT = of("gui.regions.title-edit", "mine");
+    public static final Message GUI_PROMPT_REGION_NAME = of("gui.input.region-name");
+    public static final Message GUI_PROMPT_PATTERN = of("gui.input.pattern");
+    public static final Message GUI_TITLE_STEP_TYPE = of("gui.step-type.title", "region");
+    public static final Message GUI_SELECT_NEW_REGION = of("gui.regions.select-new", "region", "confirm", "back");
+    public static final Message GUI_SELECT_REDEFINE = of("gui.regions.select-redefine", "region", "confirm", "back");
+    public static final Message GUI_SELECT_MOVE_SCHEMATIC = of("gui.regions.select-move", "region", "confirm", "back");
+    public static final Message GUI_BUTTON_CONFIRM = of("gui.button.confirm");
+    public static final Message GUI_BUTTON_BACK = of("gui.button.back");
+    public static final Message GUI_BUTTON_CANCEL = of("gui.button.cancel");
+    public static final Message GUI_TITLE_BLOCKS = of("gui.blocks.title", "mine", "variant", "region");
+    public static final Message GUI_PROMPT_VARIANT_NAME = of("gui.input.variant-name");
+    public static final Message GUI_PROMPT_VARIANT_RENAME = of("gui.input.variant-rename", "variant");
+    public static final Message GUI_PROMPT_BLOCK = of("gui.input.block", "block");
+    public static final Message GUI_BLOCK_EXISTS = of("gui.blocks.exists", "block");
+    public static final Message GUI_TITLE_STEP = of("gui.step.title", "variant", "number");
+    public static final Message GUI_STEP_PATTERN_DROPPED = of("gui.step.pattern-dropped");
+    public static final Message GUI_PROMPT_BREAK_DENIED = of("gui.input.break-denied");
+    public static final Message GUI_SETTING_NONE = of("gui.settings.none");
+    public static final Message GUI_TITLE_BREAK_REQUIRES = of("gui.settings.break-requires-title", "mine");
+    public static final Message GUI_PROMPT_WEIGHT = of("gui.input.weight");
+    public static final Message GUI_PROMPT_CHANCE = of("gui.input.chance", "block");
+    public static final Message GUI_INVALID_NUMBER = of("gui.input.invalid-number", "input");
+    public static final Message GUI_VARIANT_EXISTS = of("gui.variants.exists", "variant");
+    public static final Message GUI_LAST_VARIANT = of("gui.variants.last");
+    public static final Message GUI_CONTENT_BLOCKS = of("gui.variant.content-blocks", "count");
+    public static final Message GUI_CONTENT_PATTERN = of("gui.variant.content-pattern", "pattern");
+    public static final Message GUI_CONTENT_SCHEMATIC = of("gui.variant.content-schematic");
+    public static final Message GUI_REPLACE_ALL = of("gui.variant.replace-all");
+    public static final Message GUI_REPLACE_AIR = of("gui.variant.replace-air");
+    public static final Message GUI_BLOCK_DROPS_VANILLA = of("gui.blocks.drops-vanilla");
+    public static final Message GUI_BLOCK_DROPS_NONE = of("gui.blocks.drops-none");
+    public static final Message GUI_BLOCK_DROPS_CUSTOM = of("gui.blocks.drops-custom");
+    public static final Message GUI_BLOCK_DROPS_BOTH = of("gui.blocks.drops-both");
+    public static final Message GUI_BLOCK_HAS_RULES = of("gui.blocks.has-rules");
+    public static final Message GUI_BLOCK_MATCHED_BY = of("gui.blocks.matched-by", "mode");
+    public static final Message GUI_BLOCK_HITS = of("gui.blocks.hits", "hits");
+    public static final Message GUI_BLOCK_HARDNESS = of("gui.blocks.hardness", "hardness");
+    public static final Message GUI_NOT_A_BLOCK = of("gui.blocks.not-a-block");
+    public static final Message GUI_TITLE_DROPS = of("gui.drops.title", "block");
+    public static final Message GUI_DROPS_REPLACED = of("gui.drops.replaced");
+    public static final Message GUI_DROPS_KEPT = of("gui.drops.kept");
+    public static final Message GUI_MATCH_TYPE = of("gui.drops.match-type");
+    public static final Message GUI_MATCH_STATES = of("gui.drops.match-states");
+    public static final Message GUI_MATCH_NBT = of("gui.drops.match-nbt");
+    public static final Message GUI_DROP_NO_CONDITIONS = of("gui.drops.no-conditions");
+    public static final Message GUI_DROP_SAVED = of("gui.drops.saved", "name");
+    public static final Message GUI_PROMPT_AMOUNT = of("gui.input.amount");
+    public static final Message GUI_PROMPT_HARDNESS = of("gui.input.hardness");
+    public static final Message GUI_PROMPT_HITS = of("gui.input.hits");
+    public static final Message GUI_INVALID_AMOUNT = of("gui.input.invalid-amount", "input");
+    public static final Message GUI_ROLL_VARIANTS_WEIGHTED = of("gui.roll.variants-weighted", "count");
+    public static final Message GUI_ROLL_VARIANTS_EACH = of("gui.roll.variants-each");
+    public static final Message GUI_ROLL_VARIANTS_ALL = of("gui.roll.variants-all");
+    public static final Message GUI_ROLL_VARIANTS_CYCLE = of("gui.roll.variants-cycle");
+    public static final Message GUI_ROLL_STEPS_WEIGHTED = of("gui.roll.steps-weighted", "count");
+    public static final Message GUI_ROLL_STEPS_ALL = of("gui.roll.steps-all");
+    public static final Message GUI_ROLL_STEPS_CYCLE = of("gui.roll.steps-cycle");
+    public static final Message GUI_EDIT_INVALID = of("gui.input.edit-invalid");
+    public static final Message GUI_EDIT_PROBLEM = of("gui.input.edit-problem", "problem");
+    public static final Message GUI_LINE_CURRENT = of("gui.lines.current", "line");
+    public static final Message GUI_TITLE_DROP_CONDITIONS = of("gui.drops.conditions-title", "item");
+    public static final Message GUI_PROMPT_CONDITION = of("gui.input.condition");
+    public static final Message GUI_PROMPT_ACTION = of("gui.input.action");
+    public static final Message GUI_PROMPT_RULE_AT = of("gui.input.rule-at");
+    public static final Message GUI_PROMPT_RULE_PERCENT = of("gui.input.rule-percent");
+    public static final Message GUI_INVALID_PERCENTS = of("gui.input.invalid-percents", "input");
+    public static final Message GUI_PROMPT_RULE_EVERY = of("gui.input.rule-every");
+    public static final Message GUI_PROMPT_RULE_COOLDOWN = of("gui.input.rule-cooldown");
+    public static final Message GUI_INVALID_COOLDOWN = of("gui.input.invalid-cooldown", "input");
+    public static final Message GUI_PROMPT_MATCH = of("gui.input.match");
+    public static final Message GUI_TITLE_RULES = of("gui.rules.title", "where");
+    public static final Message GUI_TITLE_RULE_LIST = of("gui.rules.title-list", "where", "trigger");
+    public static final Message GUI_TITLE_RULE = of("gui.rule.title", "where", "trigger", "number");
+    public static final Message GUI_TITLE_RULE_ACTIONS = of("gui.rule.title-actions", "trigger", "number");
+    public static final Message GUI_TITLE_RULE_CONDITIONS = of("gui.rule.title-conditions", "trigger", "number");
+    public static final Message GUI_TITLE_RULE_ELSE = of("gui.rule.title-else", "trigger", "number");
+    public static final Message GUI_RULE_HAS_MATCH = of("gui.rules.has-match", "match");
+    public static final Message GUI_RULE_HAS_AT = of("gui.rules.has-at", "times");
+    public static final Message GUI_RULE_HAS_EVERY = of("gui.rules.has-every", "time");
+    public static final Message GUI_RULE_HAS_COOLDOWN = of("gui.rules.has-cooldown", "time");
+    public static final Message GUI_RULE_HAS_FINAL = of("gui.rules.has-final");
+    public static final Message GUI_RULE_HAS_ELSE = of("gui.rules.has-else", "count");
+    public static final Message GUI_RULE_MATCH_ANY = of("gui.rule.match-any");
+    public static final Message GUI_RULE_NO_COOLDOWN = of("gui.rule.no-cooldown");
+    public static final Message GUI_RULE_LAST_ACTION = of("gui.rule.last-action");
+    public static final Message GUI_RULES_OF_STEP = of("gui.rules.of-step", "variant", "number");
+    public static final Message GUI_ROLL_DROPS_EACH = of("gui.roll.drops-each");
+    public static final Message GUI_ROLL_DROPS_WEIGHTED = of("gui.roll.drops-weighted", "count");
+    public static final Message GUI_ODDS_WEIGHT = of("gui.odds.weight", "weight", "percent");
+    public static final Message GUI_ODDS_CHANCE = of("gui.odds.chance", "percent");
+    public static final Message GUI_ODDS_ALWAYS = of("gui.odds.always");
+    public static final Message GUI_ODDS_IN_TURN = of("gui.odds.in-turn");
+    public static final Message GUI_ODDS_UNUSED = of("gui.odds.unused");
+    public static final Message GUI_ODDS_EXPLAIN_WEIGHT = of("gui.odds.explain-weight");
+    public static final Message GUI_ODDS_EXPLAIN_CHANCE = of("gui.odds.explain-chance");
+    public static final Message GUI_ODDS_WHAT_VARIANT = of("gui.odds.this-variant");
+    public static final Message GUI_ODDS_WHAT_STEP = of("gui.odds.this-step");
+    public static final Message GUI_ODDS_WHAT_BLOCK = of("gui.odds.this-block");
+    public static final Message GUI_PROMPT_PERCENT = of("gui.input.percent");
+    public static final Message GUI_DESCRIPTION = of("command.gui.description");
+    public static final Message GUI_USAGE = of("command.gui.usage");
+
+    // ---- Mine messages (settings: warnings, reset-message, countdown) ----
+    // <mine> and the times (Lang.time: <time>, <time-short>, <time-long>) are passed as optional TagResolvers
+    public static final Message MINE_WARNING = of("mine.warning");
+    public static final Message MINE_RESET = of("mine.reset");
+    public static final Message MINE_COUNTDOWN = of("mine.countdown");
+    public static final Message MINE_HIT = of("mine.hit");
+
+    private final String key;
+    private final List<String> placeholders;
+
+    private Message(String key, String... placeholders) {
+        this.key = key;
+        this.placeholders = List.of(placeholders);
+    }
+
+    private static Message of(String key, String... placeholders) {
+        Message message = new Message(key, placeholders);
+        ALL.add(message);
+        return message;
+    }
+
+    /** Every message, for checks. */
+    public static List<Message> all() {
+        return Collections.unmodifiableList(ALL);
+    }
+
+    public String key() {
+        return key;
+    }
+
+    public List<String> placeholders() {
+        return placeholders;
+    }
+
+    public void send(CommandSender sender, Object... args) {
+        for (Component line : lines(sender, args))
+            sender.sendMessage(line);
+    }
+
+    /** The text for {@code viewer} (null: the server's language), multi-line texts joined with new lines. */
+    public Component component(@Nullable CommandSender viewer, Object... args) {
+        return Lang.get().text(key, viewer, resolvers(args));
+    }
+
+    public List<Component> lines(@Nullable CommandSender viewer, Object... args) {
+        return Lang.get().lines(key, viewer, resolvers(args));
+    }
+
+    private TagResolver[] resolvers(Object... args) {
+        return placeholders(key, placeholders, args);
+    }
+
+    /**
+     * Arguments for declared placeholders, in order: a {@link Component} keeps its formatting, anything else is
+     * plain text. {@link TagResolver} arguments are extra tags (like times) and don't count.
+     */
+    public static TagResolver[] placeholders(String key, List<String> names, Object... args) {
+        List<TagResolver> resolvers = new ArrayList<>();
+        int index = 0;
+        for (Object arg : args) {
+            if (arg instanceof TagResolver extra) {
+                resolvers.add(extra);
+                continue;
+            }
+            if (index >= names.size())
+                throw new IllegalArgumentException(key + " takes " + names + ", got more arguments");
+            String name = names.get(index++);
+            if (arg instanceof ComponentLike component)
+                resolvers.add(Placeholder.component(name, component));
+            else if (isCount(arg))
+                resolvers.add(count(name, Long.parseLong(String.valueOf(arg))));
+            else
+                resolvers.add(Placeholder.component(name, Component.text(String.valueOf(arg))));
+        }
+        if (index != names.size())
+            throw new IllegalArgumentException(key + " takes " + names + ", got " + index + " arguments");
+        return resolvers.toArray(TagResolver[]::new);
+    }
+
+    private static boolean isCount(Object arg) {
+        String text = String.valueOf(arg);
+        return !text.isEmpty() && text.length() < 18 && text.chars().allMatch(Character::isDigit);
+    }
+
+    /**
+     * A whole number: {@code <name>} is the number, {@code <name:block:blocks>} the word that fits it (the first for
+     * 1, the second for other numbers). Languages with more forms give them per number or range:
+     * {@code <name:'1=blok':'2-4=bloki':'bloków'>} (a form without {@code =} is for all other numbers).
+     */
+    static TagResolver count(String name, long n) {
+        return TagResolver.resolver(name, (args, ctx) -> {
+            if (!args.hasNext())
+                return Tag.selfClosingInserting(Component.text(n));
+            Map<String, String> forms = new LinkedHashMap<>();
+            List<String> plain = new ArrayList<>();
+            while (args.hasNext()) {
+                String form = args.pop().value();
+                int equals = form.indexOf('=');
+                if (equals > 0)
+                    forms.put(form.substring(0, equals).trim(), form.substring(equals + 1));
+                else
+                    plain.add(form);
+            }
+            if (plain.size() >= 2 && forms.isEmpty())
+                forms.put("1", plain.get(0));
+            if (!plain.isEmpty())
+                forms.put("other", plain.get(plain.size() - 1));
+            return Tag.selfClosingInserting(Component.text(TimeFormat.form(forms, n)));
+        });
+    }
+}

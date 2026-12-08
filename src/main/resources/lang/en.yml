@@ -1,0 +1,1037 @@
+# RevonMines messages (English). To translate, copy this file to e.g. de.yml and set language: de in config.yml.
+# Your changes are kept. Updates add new texts and update the ones you didn't change.
+#
+# Texts: MiniMessage (https://docs.advntr.dev/minimessage/format.html) or & codes, one line or a list of lines.
+# <prefix> is the prefix below. Other <words> are filled in by the plugin, like <mine> (the mine's display name).
+# Counts: <count:rule:rules> gives "rule" for 1, "rules" otherwise. More forms: <count:'1=reguła':'2-4=reguły':'reguł'>
+#
+# mine:   messages to players near a mine. Switch them on in config.yml or a mine's settings.
+#         hit: <hp> hits left, <max-hp> all hits, <bar> a bar of them.
+# time:   <time> 7:45 (just 5 under a minute), <time-short> 7m45s, <time-long> 7 minutes 45 seconds.
+#         Words per number ("1"), range ("2-4") or for all others (other). <n> is the number.
+# custom: your own texts, used in mine files as <lang:custom.your-key>.
+
+prefix: "<gold>[ʀᴇᴠᴏɴᴍɪɴᴇꜱ]<reset>"
+
+mine:
+  warning: "<prefix> <aqua><mine> <gray>resets in <green><time><gray>!"
+  reset: "<prefix> <aqua><mine> <gray>has been reset!"
+  countdown: "<green><time>"
+  hit: "<bar> <gray><hp>/<max-hp>"
+
+time:
+  short:
+    day: "d"
+    hour: "h"
+    minute: "m"
+    second: "s"
+  long:
+    separator: " "
+    day:
+      1: "1 day"
+      other: "<n> days"
+    hour:
+      1: "1 hour"
+      other: "<n> hours"
+    minute:
+      1: "1 minute"
+      other: "<n> minutes"
+    second:
+      1: "1 second"
+      other: "<n> seconds"
+
+error:
+  save-failed: "<prefix> <red>Could not save mine <mine>! Check the console."
+  delete-failed: "<prefix> <red>Could not delete the file of mine <mine>! Check the console."
+  only-players: "<prefix> <red>Only players can use this command."
+  no-permission: "<prefix> <red>You don't have permission to do that."
+  no-nbt-permission: "<prefix> <red>Blocks with NBT ({...}) need the permission revonmines-admin.nbt."
+  mine-not-found: "<prefix> <red>That mine doesn't exist."
+  invalid-target: "<prefix> <gold><target> <red>isn't a valid target."
+  no-mines: "<prefix> <gray>There are no mines yet. Create one with <aqua>/rm create \\<mine><gray>."
+  no-pending-confirmation: "<prefix> <gray>You have nothing to confirm."
+  command-failed: "<prefix> <red>Something went wrong for <gold><target><red>. Check the console."
+
+command:
+  help:
+    header: "<dark_gray><strikethrough>----------------</strikethrough> <gold>ʀᴇᴠᴏɴᴍɪɴᴇꜱ <gray>v<version> <dark_gray><strikethrough>----------------"
+    entry: "<gray><bold>-</bold> <gold><hover:show_text:'<gray><description>'><usage></hover>"
+    banner:
+      - ""
+      - "  <gold><bold>ʀᴇᴠᴏɴᴍɪɴᴇꜱ"
+      - "  <gray>Running version <green><version>"
+      - ""
+    description: "Shows this help message."
+    usage: "/rm help"
+
+  list:
+    header: "<dark_gray><strikethrough>----------------</strikethrough> <gold>Mines <dark_gray><strikethrough>----------------"
+    entry: "<gray>- <aqua><mine> <gray>(<display-name><gray>) <dark_gray>| <gray><percent>% left"
+    entry-suspended: "<gray>- <red>✖ <mine> <gray>(<display-name><gray>) <dark_gray>| <red>suspended, <problems> <problems:problem:problems> <gray>- /rm info <mine>"
+    entry-broken: "<gray>- <red>✖ <mine> <dark_gray>| <red>file has errors, not loaded <gray>- /rm reload <mine>"
+    description: "Lists all mines."
+    usage: "/rm list"
+
+  reload:
+    success: "<prefix> <green>Reloaded <aqua><count> <green><count:mine:mines> without problems."
+    problems: "<prefix> <gray>Reloaded <aqua><count> <gray><count:mine:mines>. <red><files> <files:'file has':'files have'> problems:"
+    suspended: "<red>✖ <mine> <gray>is suspended (no resets, no rewards) until this is fixed:"
+    broken: "<red>✖ <mine>.yml <gray>couldn't be loaded:"
+    defaults: "<red>✖ config.yml <gray>mine-defaults has problems (the previous ones stay in use):"
+    items: "<red>✖ items.yml <gray>has problems:"
+    rules: "<red>✖ rules.yml <gray>has problems:"
+    lang: "<red>✖ lang/ <gray>has problems:"
+    problem: "<gray>   - <white><problem>"
+    more: "<gray>   ...and <count> more, see the console"
+    mine-loaded: "<prefix> <green>Reloaded <aqua><mine> <green>without problems."
+    mine-removed: "<prefix> <gray><mine>.yml is gone, so mine <aqua><mine> <gray>was removed."
+    mine-not-found: "<prefix> <red>There's no mine file <gold><mine>.yml<red>."
+    description: "Reloads all mine files, or one mine."
+    usage: "/rm reload [mine]"
+
+  item:
+    list-header: "<dark_gray><strikethrough>----------------</strikethrough> <gold>Items <dark_gray><strikethrough>----------------"
+    list-entry: "<gray>- <aqua>@<name> <dark_gray>| <gray><item>"
+    list-empty: "<prefix> <gray>No saved items yet. Hold one and use <aqua>/rm item save \\<name><gray>."
+    saved: "<prefix> <green>Saved the item in your hand as <aqua>@<name><green>. Use it in mines as <gray>item: \"@<name>\"<green>."
+    replaced: "<prefix> <green>Replaced <aqua>@<name> <green>with the item in your hand. Mines using it are updated."
+    deleted: "<prefix> <gray>Deleted <aqua>@<name><gray>. Mines still using it will show a problem on reload."
+    given: "<prefix> <gray>Gave <aqua><amount>x @<name> <gray>to <aqua><player><gray>."
+    not-found: "<prefix> <red>There's no saved item <gold>@<name><red>. See /rm item list."
+    invalid-name: "<prefix> <gold><name> <red>isn't a valid name. Use a-z, 0-9, - and _."
+    empty-hand: "<prefix> <red>Hold the item you want to save."
+    description: "Saves, gives and lists library items for drops and rewards."
+    usage: "/rm item \\<save|give|list|delete> [name]"
+
+  confirm:
+    header: "<prefix> <red>⚠ This will affect <gold><count> <red><count:mine:mines>!"
+    footer: "<prefix> <gold><click:run_command:'/rm confirm'>/rm confirm</click> <gray>to proceed."
+    description: "Confirms a pending action."
+    usage: "/rm confirm"
+
+  undo:
+    empty: "<prefix> <gray>You have nothing to undo."
+    success: "<prefix> <green>Undid <gray><change> <dark_gray>(<aqua><count> <gray><count:mine:mines><dark_gray>)"
+    description: "Undoes your last change."
+    usage: "/rm undo"
+
+  redo:
+    empty: "<prefix> <gray>You have nothing to redo."
+    success: "<prefix> <green>Redid <gray><change> <dark_gray>(<aqua><count> <gray><count:mine:mines><dark_gray>)"
+    description: "Redoes your last undone change."
+    usage: "/rm redo"
+
+  create:
+    mine-exists: "<prefix> <red>Mine <gold><mine> <red>already exists."
+    incomplete-region: "<prefix> <red>Select a region with WorldEdit first."
+    unsupported-selection: "<prefix> <red>This kind of WorldEdit selection isn't supported. Use cuboid, poly2d, ellipsoid, sphere, cylinder or convex."
+    invalid-name: "<prefix> <red>Invalid name. Use letters, numbers, - and _."
+    invalid-schematic: "<prefix> <red>No schematic <gold><schematic> <red>in plugins/RevonMines/schematics/."
+    success: "<prefix> <gray>Mine <aqua><mine> <gray>created. Add blocks with <gold>/rm set <mine> \\<block> \\<chance><gray>."
+    description: "Creates a mine from your selection or a schematic."
+    usage: "/rm create \\<mine> [schematic]"
+
+  delete:
+    success: "<prefix> <gray>Mine <aqua><mine> <gray>has been deleted. <dark_gray>(/rm undo)"
+    description: "Deletes a mine."
+    usage: "/rm delete \\<mine>"
+
+  rename:
+    success: "<prefix> <gray>Mine <aqua><mine> <gray>has been renamed to <green><new-name><gray>."
+    description: "Renames a mine."
+    usage: "/rm rename \\<mine> \\<new-name>"
+
+  displayname:
+    success: "<prefix> <gray>Display name of <aqua><mine> <gray>set to <reset><display-name><gray>."
+    description: "Sets the display name of a mine."
+    usage: "/rm displayname \\<mine> \\<display name>"
+
+  info:
+    header: "<dark_gray><strikethrough>-------------</strikethrough> <aqua><mine> <gray>(<display-name><gray>) <dark_gray><strikethrough>-------------"
+    region: "<gray>Region <aqua><region><gray>: <shape> in <world>"
+    variant: "<gray>Variant <aqua><variant> <gray>(weight <weight>, steps <steps>)"
+    step: "<dark_gray>  - <gray>fill <aqua><region><gray>: <content>"
+    reset: "<gray>Resets: <conditions>"
+    state: "<gray>Blocks left: <green><left><gray>/<green><total> <gray>(<percent>%) <dark_gray>| <gray>last reset: <last> <dark_gray>| <gray>next: <next>"
+    problem: "<red>⚠ <problem>"
+    time:
+      never: "never"
+      ago: "<time> ago"
+      in: "in <time>"
+      resetting: "<yellow>resetting..."
+      none: "-"
+    reset-conditions:
+      manual: "manually only"
+      timer: "every <time>"
+      remaining: "below <percent>% left"
+    content:
+      empty: "<dark_gray>no blocks yet"
+      pattern: "pattern <pattern>"
+      schematic: "schematic"
+    description: "Shows a mine's regions, variants and state."
+    usage: "/rm info \\<mine>"
+
+  reset:
+    success: "<prefix> <aqua><mine> <gray>has been reset."
+    already-resetting: "<prefix> <aqua><mine> <gray>is already resetting."
+    cancelled: "<prefix> <gray>Another plugin stopped the reset of <aqua><mine><gray>."
+    failed: "<prefix> <gold><mine> <red>can't be reset: <gray><reason>"
+    description: "Resets a mine."
+    usage: "/rm reset \\<mine>"
+
+  set:
+    invalid-block: "<prefix> <red>Invalid block: <gray><block>"
+    pattern-step: "<prefix> <red><target> uses a pattern, change it with <gold>/rm pattern<red>."
+    no-step: "<prefix> <red>No matching step in <gold><target><red>."
+    success: "<prefix> <gray>Set <aqua><block> <gray>to <green><chance> <gray>in <gold><target><gray>. Total weight: <green><total>"
+    description: "Adds a block to a mine or changes its chance."
+    usage: "/rm set \\<mine[:variant[:region]]> \\<block> [chance]"
+
+  unset:
+    not-found: "<prefix> <gold><block> <red>isn't in <gold><target><red>."
+    success: "<prefix> <gray>Removed <aqua><block> <gray>from <gold><target><gray>."
+    description: "Removes a block from a mine."
+    usage: "/rm unset \\<mine[:variant[:region]]> \\<block>"
+
+  region:
+    added: "<prefix> <gray>Added region <aqua><region> <gray>(<type>) to <aqua><mine><gray>. Use it in a new step."
+    removed: "<prefix> <gray>Removed region <aqua><region> <gray>from <aqua><mine><gray>."
+    exists: "<prefix> <gold><mine> <red>already has a region <gold><region><red>."
+    last: "<prefix> <red>The last region of <gold><mine> <red>can't be removed."
+    in-use: "<prefix> <red>Region <gold><region> <red>is still used by: <gray><variants>"
+    description: "Adds or removes a region of a mine."
+    usage: "/rm region add \\<mine> \\<name> [schematic] | remove \\<mine:region>"
+
+  pattern:
+    success: "<prefix> <gold><target> <gray>now fills with <aqua><pattern><gray>."
+    added: "<prefix> <gray>Added a step to <aqua><mine><gray>'s variant <aqua><variant> <gray>that fills <aqua><region> <gray>with <aqua><pattern><gray>."
+    invalid: "<prefix> <gold><pattern> <red>isn't a valid pattern: <gray><reason>"
+    description: "Fills a step with a WorldEdit pattern instead of blocks."
+    usage: "/rm pattern \\<mine[:variant[:region]]> \\<pattern>"
+
+  redefine:
+    success: "<prefix> <gray>Region <aqua><region> <gray>now uses your selection."
+    description: "Sets a region to your WorldEdit selection."
+    usage: "/rm redefine \\<mine[:region]>"
+
+  timer:
+    invalid-time: "<prefix> <gold><time> <red>isn't a time. Use e.g. 30s, 10m or 1h30m."
+    success: "<prefix> <aqua><mine> <gray>now resets every <green><time><gray>."
+    disabled: "<prefix> <aqua><mine> <gray>no longer resets on a timer."
+    description: "Sets how often a mine resets."
+    usage: "/rm timer \\<mine> \\<time like 7m30s> | off"
+
+  resetpercentage:
+    success: "<prefix> <aqua><mine> <gray>now resets below <green><percent>% <gray>blocks left."
+    disabled: "<prefix> <aqua><mine> <gray>no longer resets by blocks left."
+    description: "Resets a mine when few blocks are left."
+    usage: "/rm resetpercentage \\<mine> \\<percentage>"
+
+  teleport:
+    success: "<prefix> <gray>Teleported to <aqua><mine><gray>."
+    success-other: "<prefix> <gray>Teleported <green><player> <gray>to <aqua><mine><gray>."
+    failed: "<prefix> <gold><mine> <red>can't be reached: <gray><reason>"
+    description: "Teleports you or a player to the top of a mine."
+    usage: "/rm teleport \\<mine> [player]"
+
+  gui:
+    description: "Opens the mine menus."
+    usage: "/rm gui [mine]"
+
+gui:
+  back:
+    name: "<gray>« Back"
+  close:
+    name: "<red>Close"
+  previous-page:
+    name: "<gold>« Previous page"
+    lore: ["<gray>Page <page>/<pages>"]
+  next-page:
+    name: "<gold>Next page »"
+    lore: ["<gray>Page <page>/<pages>"]
+  cancel:
+    name: "<dark_red><bold>Cancel"
+
+  button:
+    confirm: "<green><bold>[Confirm]"
+    back: "<red>[Back to the menu]"
+    cancel: "<red>[Cancel]"
+
+  value:
+    enabled: "<green>on"
+    disabled: "<red>off"
+    source-mine: "<dark_gray>(set for this mine)"
+    source-defaults: "<dark_gray>(default from config.yml)"
+    icon-own: "<dark_gray>(chosen)"
+    icon-auto: "<dark_gray>(picked from the blocks)"
+    teleport-top: "on top of the mine"
+    teleport-none: "stay where they are"
+    teleport-location: "to <location>"
+    drops-ground: "on the ground"
+    drops-inventory: "into the inventory"
+    hit-display-text: "floating text"
+    hit-display-bossbar: "boss bar"
+    hit-display-actionbar: "action bar"
+    hit-display-none: "only cracks"
+    countdown-actionbar: "<green>action bar"
+    countdown-bossbar: "<green>boss bar"
+    countdown-none: "<red>off"
+
+  input:
+    hint: "<gray>Type it in chat, or type <red>cancel <gray>or click <cancel><gray>."
+    cancelled: "<prefix> <gray>Cancelled."
+    timeout: "<prefix> <gray>No answer, cancelled."
+    timer: "<prefix> <gray>How often should the mine reset? For example <aqua>10m<gray>, <aqua>7m30s <gray>or <aqua>1h<gray>."
+    remaining-below: "<prefix> <gray>Reset when how many percent of the blocks are left? For example <aqua>25<gray>."
+    warning-times: "<prefix> <gray>When should the warnings come? For example <aqua>60s, 20s, 5s<gray>, or <aqua>default<gray>."
+    display-name: "<prefix> <gray>The new display name? Colors like <aqua>&b <gray>or <aqua>\\<aqua> <gray>work."
+    rename: "<prefix> <gray>The new name? Letters, numbers, - and _ only."
+    invalid-times: "<prefix> <gold><input> <red>aren't times. Use e.g. 60s, 20s, 5s."
+    variant-name: "<prefix> <gray>The new variant's name? Letters, numbers, - and _ only."
+    variant-rename: "<prefix> <gray>The new name of <aqua><variant><gray>? Letters, numbers, - and _ only."
+    block: "<prefix> <gray>What should <aqua><block> <gray>become? Typed like for /rm set, for example <aqua>redstone_ore[lit=true]<gray>. Its chance, drops and rules stay."
+    break-denied: "<prefix> <gray>The message for players who can't mine here? Colors like <aqua>&c <gray>work, <aqua>none <gray>sends nothing."
+    region-name: "<prefix> <gray>The new region's name? Letters, numbers, - and _ only."
+    amount: "<prefix> <gray>How many should drop? For example <aqua>2 <gray>or <aqua>1-3<gray>."
+    hardness: "<prefix> <gray>How long should one hit take? <aqua>1 <gray>is normal, <aqua>2 <gray>twice as long, <aqua>0.5 <gray>half."
+    hits: "<prefix> <gray>How many hits until it breaks? For example <aqua>5<gray>."
+    invalid-amount: "<prefix> <gold><input> <red>isn't an amount. Use e.g. 2 or 1-3."
+    pattern: "<prefix> <gray>The WorldEdit pattern? Anything //set takes, for example <aqua>##ores <gray>or <aqua>50%stone,50%andesite<gray>."
+    weight: "<prefix> <gray>The weight? Higher is picked more often, for example <aqua>90 <gray>and <aqua>10<gray>."
+    percent: "<prefix> <gray>The percent chance? <aqua>100 <gray>is always, for example <aqua>25 <gray>or <aqua>0.5<gray>."
+    chance: "<prefix> <gray>The chance of <aqua><block><gray>? For example <aqua>65<gray>."
+    invalid-number: "<prefix> <gold><input> <red>isn't a number above 0."
+    action: "<prefix> <gray>The action line? For example <aqua>message{m=\"Nice find!\"} @trigger <gray>or <aqua>money{amount=50} @trigger<gray>."
+    condition: "<prefix> <gray>The condition? For example <aqua>permission{p=mines.vip} <gray>or <aqua>holding{item=diamond_pickaxe}<gray>."
+    rule-at: "<prefix> <gray>How long before the reset should it run? For example <aqua>60s, 10s<gray>."
+    rule-percent: "<prefix> <gray>At how many percent of blocks left should it run? For example <aqua>50, 10, 0<gray>."
+    invalid-percents: "<prefix> <gold><input> <red>aren't percents from 0 to 99. Use e.g. 50, 10, 0."
+    rule-every: "<prefix> <gray>How often should it run? For example <aqua>30s<gray> or <aqua>5m<gray>."
+    rule-cooldown: "<prefix> <gray>How long should the rule wait before it runs again for the same player? For example <aqua>30s<gray> or <aqua>5m<gray>."
+    invalid-cooldown: "<prefix> <gold><input> <red>isn't a time. Use e.g. 30s or 5m."
+    match: "<prefix> <gray>Which blocks is it for? A WorldEdit mask, for example <aqua>diamond_ore <gray>or <aqua>#existing<gray>."
+    edit-invalid: "<prefix> <red>Not saved, this has a problem:"
+    edit-problem: "<gray>   - <white><problem>"
+
+  list:
+    title: "<dark_gray>Mines"
+    mine:
+      name: "<aqua><display-name>"
+      lore:
+        - "<dark_gray><mine>"
+        - ""
+        - "<gray>Blocks left: <green><percent>%"
+        - "<gray>Next reset: <green><next>"
+        - ""
+        - "<yellow>Click <gray>to open"
+    mine-suspended:
+      name: "<red>✖ <display-name>"
+      lore:
+        - "<dark_gray><mine>"
+        - ""
+        - "<red>Suspended: <problems> <problems:problem:problems>"
+        - "<gray>See /rm info <mine> or /rm reload"
+        - ""
+        - "<yellow>Click <gray>to open"
+    mine-broken:
+      name: "<red>✖ <mine>.yml"
+      lore:
+        - "<red>The file has errors and isn't loaded."
+        - "<gray>See /rm reload <mine>"
+
+  mine:
+    title: "<dark_gray>Mine <mine>"
+    composition:
+      name: "<gold>Blocks"
+      lore:
+        - "<gray><blocks> <blocks:block:blocks> in <variants> <variants:variant:variants>"
+        - ""
+        - "<yellow>Click <gray>to edit the variants and blocks"
+    regions:
+      name: "<gold>Regions"
+      lore:
+        - "<gray><count> <count:region:regions>"
+        - ""
+        - "<yellow>Click <gray>to add, move or remove regions"
+    reset-conditions:
+      name: "<gold>Reset conditions"
+      lore:
+        - "<gray>Timer: <yellow><timer>"
+        - "<gray>When blocks left are below: <yellow><remaining>"
+        - ""
+        - "<yellow>Click <gray>to change"
+    timer:
+      name: "<gold>Reset timer: <yellow><timer>"
+      lore:
+        - "<gray>Resets the mine this often."
+        - ""
+        - "<yellow>Left click <gray>to type a time"
+        - "<yellow>Shift left/right click <gray>+1 / -1 minute"
+        - "<yellow>Right click <gray>to turn off"
+    remaining-below:
+      name: "<gold>Reset when blocks left are below: <yellow><remaining>"
+      lore:
+        - "<gray>Resets the mine early when it's mined out."
+        - ""
+        - "<yellow>Left click <gray>to type a percentage"
+        - "<yellow>Shift left/right click <gray>+5 / -5%"
+        - "<yellow>Right click <gray>to turn off"
+    settings:
+      name: "<gold>Settings"
+      lore:
+        - "<gray>Warnings: <warnings>"
+        - "<gray>Reset message: <reset-message>"
+        - "<gray>Countdown: <countdown>"
+        - ""
+        - "<yellow>Click <gray>to change"
+    rules:
+      name: "<gold>Rules"
+      lore:
+        - "<gray><count> <count:rule:rules> for the whole mine"
+        - "<gray>Rewards, messages, commands on breaks,"
+        - "<gray>resets and before resets."
+        - ""
+        - "<yellow>Click <gray>to edit"
+    icon:
+      name: "<gold>Icon"
+      lore:
+        - "<gray>Shows this mine in the menus."
+        - "<source>"
+        - ""
+        - "<yellow>Click an item in your inventory <gray>to use it"
+        - "<yellow>Right click <gray>for the picked icon"
+    name:
+      name: "<gold>Name: <reset><display-name>"
+      lore:
+        - "<dark_gray><mine>"
+        - ""
+        - "<yellow>Left click <gray>to change the display name"
+        - "<yellow>Right click <gray>to rename the mine"
+    reset:
+      name: "<red>Reset mine"
+      lore: ["<gray>Refills the mine now"]
+    teleport:
+      name: "<light_purple>Teleport to mine"
+      lore: ["<gray>To the top of the mine"]
+    delete:
+      name: "<dark_red><bold>Delete <mine>"
+      lore: ["<gray>Can be undone with /rm undo"]
+    running:
+      name: "<green>Mine is running"
+      lore:
+        - "<gray>Blocks left: <green><left><gray>/<green><total> <gray>(<percent>%)"
+        - "<gray>Next reset: <green><next>"
+        - "<gray>Last reset: <green><last>"
+    suspended:
+      name: "<gray>Mine is suspended"
+      lore:
+        - "<red><problems> <problems:problem:problems> in the mine file."
+        - "<gray>It doesn't reset or give rewards until"
+        - "<gray>they're fixed: see /rm info <mine>"
+
+  reset-conditions:
+    title: "<dark_gray>When <mine> resets"
+
+  settings:
+    title: "<dark_gray>Settings of <mine>"
+    warnings:
+      name: "<gold>Warnings: <state>"
+      lore:
+        - "<gray>Chat countdown before a timer reset."
+        - "<source>"
+        - ""
+        - "<yellow>Left click <gray>to switch"
+        - "<yellow>Right click <gray>for the default"
+    warning-times:
+      name: "<gold>Warning times: <yellow><times>"
+      lore:
+        - "<gray>When the warnings come."
+        - "<source>"
+        - ""
+        - "<yellow>Left click <gray>to type times"
+        - "<yellow>Right click <gray>for the default"
+    countdown:
+      name: "<gold>Countdown: <mode>"
+      lore:
+        - "<gray>Time until the reset, above the hotbar"
+        - "<gray>or as a boss bar that empties."
+        - "<source>"
+        - ""
+        - "<yellow>Left click <gray>to switch"
+        - "<yellow>Right click <gray>for the default"
+    reset-message:
+      name: "<gold>Reset message: <state>"
+      lore:
+        - "<gray>A message after each reset."
+        - "<source>"
+        - ""
+        - "<yellow>Left click <gray>to switch"
+        - "<yellow>Right click <gray>for the default"
+    broadcast-distance:
+      name: "<gold>Message distance: <yellow><distance> <distance:block:blocks>"
+      lore:
+        - "<gray>Players this close to the mine get the messages."
+        - "<source>"
+        - ""
+        - "<yellow>Left/right click <gray>+1 / -1, <yellow>shift <gray>+5 / -5"
+        - "<yellow><key:key.drop> <gray>for the default"
+    reset-teleport:
+      name: "<gold>Players in the mine on reset: <yellow><mode>"
+      lore:
+        - "<gray>Where players inside the mine go when it resets."
+        - "<source>"
+        - ""
+        - "<yellow>Left click <gray>to change (\"to ...\" uses your position)"
+        - "<yellow>Right click <gray>for the default"
+    drops-to:
+      name: "<gold>Drops go: <yellow><mode>"
+      lore:
+        - "<gray>Where blocks mined here drop."
+        - "<source>"
+        - ""
+        - "<yellow>Left click <gray>to switch"
+        - "<yellow>Right click <gray>for the default"
+    hit-display:
+      name: "<gold>Hits left shown as: <yellow><mode>"
+      lore:
+        - "<gray>For blocks that take more than one hit."
+        - "<source>"
+        - ""
+        - "<yellow>Left click <gray>to switch"
+        - "<yellow>Right click <gray>for the default"
+    none: "none"
+    break-requires-title: "<dark_gray>Needed to mine in <mine>"
+    break-requires:
+      name: "<gold>Needed to mine: <yellow><count> <count:condition:conditions>"
+      lore:
+        - "<gray>Conditions a player must meet"
+        - "<gray>to break blocks here."
+        - "<source>"
+        - ""
+        - "<yellow>Left click <gray>to edit"
+        - "<yellow>Right click <gray>for the default"
+    break-denied:
+      name: "<gold>Message when they can't mine"
+      lore:
+        - "<white><text>"
+        - "<source>"
+        - ""
+        - "<yellow>Left click <gray>to type it"
+        - "<yellow>Right click <gray>for the default"
+
+  variants:
+    title: "<dark_gray>Variants of <mine>"
+    exists: "<prefix> <red>The mine already has a variant <gold><variant><red>."
+    last: "<prefix> <gray>A mine needs a variant, so its last one's steps were removed instead. <dark_gray>(/rm undo)"
+    variant:
+      name: "<aqua><variant>"
+      lore:
+        - "<gray>Picked: <odds>"
+        - "<gray>Steps: <yellow><steps>"
+        - ""
+        - "<yellow>Left click <gray>to open"
+        - "<yellow>Right click <gray>to rename"
+        - "<yellow>Shift left/right click <gray>+1 / -1"
+        - "<yellow>Number key <gray>to type the number"
+        - "<yellow><key:key.drop> <gray>to delete"
+    roll:
+      name: "<gold>Variants picked: <yellow><mode>"
+      lore:
+        - "<gray><description>"
+        - ""
+        - "<yellow>Left/right click <gray>to switch"
+        - "<yellow>Shift left/right click <gray>more / fewer (weighted)"
+    add:
+      name: "<green>New variant"
+      lore:
+        - "<gray>Starts without steps: add the regions"
+        - "<gray>it fills afterwards."
+
+  variant:
+    title: "<dark_gray><mine>: <variant>"
+    content-blocks: "<count> <count:block:blocks>"
+    content-pattern: "pattern <pattern>"
+    content-schematic: "schematic"
+    replace-all: "everything"
+    replace-air: "only mined-out spots"
+    step:
+      name: "<gold>Step <number>: <yellow><region>"
+      lore:
+        - "<gray>Fills: <white><content>"
+        - "<gray>Refills: <white><replace>"
+        - "<gray>Runs: <odds>"
+        - ""
+        - "<yellow>Left click <gray>to edit it"
+        - "<yellow>Right click <gray>to switch what it refills"
+        - "<yellow>Shift left/right click <gray>to move it up / down"
+        - "<yellow>Number key <gray>to type how often it runs"
+        - "<yellow><key:key.swapOffhand> <gray>for its rules"
+        - "<yellow><key:key.drop> <gray>to delete"
+    roll:
+      name: "<gold>Steps run: <yellow><mode>"
+      lore:
+        - "<gray><description>"
+        - ""
+        - "<yellow>Left/right click <gray>to switch"
+        - "<yellow>Shift left/right click <gray>more / fewer (weighted)"
+    icon:
+      name: "<gold>Icon"
+      lore:
+        - "<gray>Shows this variant in the menus."
+        - "<source>"
+        - ""
+        - "<yellow>Click an item in your inventory <gray>to use it"
+        - "<yellow>Right click <gray>for the picked icon"
+    rules:
+      name: "<gold>Rules of this variant"
+      lore:
+        - "<gray><count> <count:rule:rules>"
+        - "<gray>Run for blocks this variant placed"
+        - "<gray>and when a reset picks it."
+        - ""
+        - "<yellow>Click <gray>to edit"
+    add-step:
+      name: "<green>New step"
+      lore:
+        - "<gray>Fills a region you pick, after the other steps."
+
+  roll:
+    variants-weighted: "<count> <count:variant:variants> per reset, picked by weight"
+    variants-each: "every variant whose weight (as a percent chance) hits"
+    variants-all: "all variants, one after another"
+    variants-cycle: "the next variant each reset, in order"
+    steps-weighted: "<count> <count:step:steps> per reset, picked by their chance"
+    steps-all: "every step, each in its chance of resets"
+    steps-cycle: "the next step each reset, in order"
+    drops-each: "every item rolls its own chance"
+    drops-weighted: "<count> <count:item:items> per break, picked with their chances as weights"
+
+  odds:
+    weight: "<yellow><weight> <gray>weight, <yellow><percent>%<gray> of the picks"
+    chance: "<yellow><percent>%<gray> of the time"
+    always: "<yellow>always"
+    in-turn: "<yellow>in turn<gray>, one after another"
+    unused: "<prefix> <gray>The roll mode doesn't use numbers. Switch it to weighted or each to use them."
+    explain-weight: "Higher weights are picked more often."
+    explain-chance: "Rolled on its own: 100 is always."
+    this-variant: "This variant"
+    this-step: "This step"
+    this-block: "This block"
+    edit:
+      name: "<gold><what>: <odds>"
+      lore:
+        - "<gray><explain>"
+        - ""
+        - "<yellow>Left click <gray>to type the number"
+        - "<yellow>Shift left/right click <gray>up / down"
+    fixed:
+      name: "<gold><what>: <odds>"
+      lore:
+        - "<gray>The list's roll mode doesn't use numbers."
+        - "<gray>Switch it to weighted or each to use them."
+
+  step:
+    title: "<dark_gray><variant> » step <number>"
+    pattern-dropped: "<prefix> <gray>The pattern isn't just blocks with percents, so the block list starts empty. <dark_gray>(/rm undo)"
+    pattern:
+      name: "<gold>Pattern: <yellow><pattern>"
+      lore:
+        - ""
+        - "<yellow>Click <gray>to type a new one"
+    schematic:
+      name: "<gold>The schematic"
+      lore:
+        - "<gray>Pasted as it is, there are"
+        - "<gray>no blocks to edit."
+    region:
+      name: "<gold>Region: <yellow><region>"
+      lore:
+        - "<gray>Where this step fills."
+        - ""
+        - "<yellow>Click <gray>to pick another"
+    fill:
+      name: "<gold>Fills with: <yellow><content>"
+      lore:
+        - "<gray>Blocks, a WorldEdit pattern"
+        - "<gray>or the region's schematic."
+        - ""
+        - "<yellow>Click <gray>to switch"
+
+  step-type:
+    title: "<dark_gray>Fill <region> with"
+    blocks:
+      name: "<gold>Blocks"
+      lore:
+        - "<gray>A list of blocks with chances,"
+        - "<gray>added from your inventory."
+    pattern:
+      name: "<gold>WorldEdit pattern"
+      lore:
+        - "<gray>Anything //set takes, typed in chat,"
+        - "<gray>like ##ores or 50%stone,50%andesite."
+    schematic:
+      name: "<gold>The schematic"
+      lore:
+        - "<gray>Pastes the schematic as it is."
+        - "<gray>Blocks or a pattern fill only its shape."
+
+  regions:
+    title: "<dark_gray>Pick a region of <mine>"
+    title-edit: "<dark_gray>Regions of <mine>"
+    region:
+      name: "<aqua><region>"
+      lore:
+        - "<gray><type> in <world>"
+        - ""
+        - "<yellow>Click <gray>to pick"
+    edit:
+      name: "<aqua><region>"
+      lore:
+        - "<gray><type> in <world>"
+        - "<gray>Used by: <white><used-by>"
+        - ""
+        - "<yellow>Click <gray>to move it to a new WorldEdit selection"
+        - "<yellow><key:key.drop> <gray>to remove it (only if no step uses it)"
+    schematic:
+      name: "<aqua><region>"
+      lore:
+        - "<gray>Schematic <white><file> <gray>in <world>"
+        - "<gray>Rotated: <yellow><rotate>°"
+        - "<gray>Used by: <white><used-by>"
+        - ""
+        - "<yellow>Left click <gray>to paste it where you stand"
+        - "<yellow>Right click <gray>to rotate it by 90°"
+        - "<yellow><key:key.drop> <gray>to remove it (only if no step uses it)"
+    add:
+      name: "<green>New region"
+      lore:
+        - "<gray>From your WorldEdit selection."
+        - "<gray>Use it in a new step afterwards."
+    select-new: "<prefix> <gray>Select the area of <aqua><region> <gray>with WorldEdit, then click <confirm> <gray>or <back><gray>."
+    select-redefine: "<prefix> <gray>Select the new area of <aqua><region> <gray>with WorldEdit, then click <confirm> <gray>or <back><gray>."
+    select-move: "<prefix> <gray>Go to where <aqua><region> <gray>should be pasted, then click <confirm> <gray>or <back><gray>."
+
+  blocks:
+    title: "<dark_gray><mine>: <variant> » <region>"
+    drops-vanilla: "vanilla"
+    drops-none: "none"
+    drops-custom: "custom"
+    drops-both: "vanilla + custom"
+    has-rules: "rules"
+    matched-by: "recognized by <mode>"
+    hits: "<hits> <hits:hit:hits>"
+    hardness: "hardness <hardness>"
+    not-a-block: "<prefix> <red>Only blocks can go in a block list."
+    exists: "<prefix> <gold><block> <red>is already in the list."
+    block:
+      name: "<aqua><block>"
+      lore:
+        - "<gray>Chance: <yellow><chance> <gray>(<percent>%)"
+        - "<gray>Drops: <white><drops>"
+        - "<dark_gray><extras>"
+        - ""
+        - "<yellow>Left click <gray>for its custom drops"
+        - "<yellow>Right click <gray>to change the block (states, NBT)"
+        - "<yellow>Shift left/right click <gray>+1 / -1"
+        - "<yellow>Number key <gray>to type the chance"
+        - "<yellow><key:key.swapOffhand> <gray>for its rules"
+        - "<yellow><key:key.drop> <gray>to remove"
+    help:
+      name: "<gold>Adding blocks"
+      lore:
+        - "<gray>Click a block in your inventory to add it."
+        - "<gray>Right click a block to change its states"
+        - "<gray>or NBT, or add it with /rm set."
+        - ""
+        - "<gray>Total weight: <yellow><total>"
+
+  drops:
+    title: "<dark_gray>Drops of <block>"
+    replaced: "<red>replaced by these"
+    kept: "<green>kept, these drop too"
+    match-type: "Its type only (lit redstone ore still counts)"
+    match-states: "Its type and the states written in it"
+    match-nbt: "Its states and the NBT written in it (head skins)"
+    no-conditions: "none"
+    conditions-title: "<dark_gray>Only drops <item> if"
+    saved: "<prefix> <gray>Saved the item to the library as <aqua>@<name><gray>."
+    drop:
+      name: "<reset><item>"
+      lore:
+        - "<gray>Amount: <yellow><amount>"
+        - "<gray>Chance: <odds>"
+        - "<gray>Fortune: <fortune>"
+        - "<gray>Only if: <white><conditions>"
+        - "<gray>Rules when it drops: <yellow><rules>"
+        - ""
+        - "<yellow>Left click <gray>to type the chance"
+        - "<yellow>Right click <gray>to type the amount"
+        - "<yellow>Shift left click <gray>to switch Fortune"
+        - "<yellow>Shift right click <gray>to edit the conditions"
+        - "<yellow><key:key.swapOffhand> <gray>for its rules (a sound or title for a rare drop)"
+        - "<yellow><key:key.drop> <gray>to remove"
+    roll:
+      name: "<gold>Items picked: <yellow><mode>"
+      lore:
+        - "<gray><description>"
+        - ""
+        - "<yellow>Left/right click <gray>to switch"
+        - "<yellow>Shift left/right click <gray>more / fewer (weighted)"
+    vanilla:
+      name: "<gold>Vanilla drops: <state>"
+      lore:
+        - "<gray>Whether the block still drops what it"
+        - "<gray>normally would."
+        - ""
+        - "<yellow>Click <gray>to switch"
+    hardness:
+      name: "<gold>Hardness: <yellow><hardness>"
+      lore:
+        - "<gray>How long one hit takes: 1 is normal,"
+        - "<gray>2 twice as long, 0.5 half."
+        - ""
+        - "<yellow>Click <gray>to type it"
+        - "<yellow>Right click <gray>for normal"
+    hits:
+      name: "<gold>Hits: <yellow><hits>"
+      lore:
+        - "<gray>How many times it must be mined before"
+        - "<gray>it breaks. Hits before the last one"
+        - "<gray>run its On hit rules."
+        - ""
+        - "<yellow>Click <gray>to type it"
+        - "<yellow>Right click <gray>for 1"
+    match-by:
+      name: "<gold>Recognized by: <yellow><mode>"
+      lore:
+        - "<gray><description>"
+        - ""
+        - "<gray>Which broken blocks count as this one"
+        - "<gray>for its drops, rules and the blocks left."
+        - ""
+        - "<yellow>Left/right click <gray>to switch"
+    help:
+      name: "<gold>Adding drops"
+      lore:
+        - "<gray>Click an item in your inventory to add it."
+        - "<gray>Its stack size becomes the amount."
+        - "<gray>Items with a name, lore or enchantments"
+        - "<gray>are saved to the item library."
+
+  rules:
+    title: "<dark_gray>Rules of <where>"
+    title-list: "<dark_gray><where>: on <trigger>"
+    of-step: "<variant> » step <number>"
+    has-match: "for <match>"
+    has-at: "at <times>"
+    has-every: "every <time>"
+    has-cooldown: "every <time> at most"
+    has-final: "final"
+    has-else: "else <count> <count:action:actions>"
+    break:
+      name: "<gold>On break"
+      lore:
+        - "<gray><count> <count:rule:rules>"
+        - "<gray>Run when a player breaks a block here."
+        - ""
+        - "<yellow>Click <gray>to edit"
+    hit:
+      name: "<gold>On hit"
+      lore:
+        - "<gray><count> <count:rule:rules>"
+        - "<gray>Run on each hit before the last one,"
+        - "<gray>on blocks that take more than one hit."
+        - "<dark_gray>Placeholders: \\<hit.number>, \\<hit.left>, \\<hit.total>"
+        - ""
+        - "<yellow>Click <gray>to edit"
+    place:
+      name: "<gold>On place"
+      lore:
+        - "<gray><count> <count:rule:rules>"
+        - "<gray>Run when a player places a block"
+        - "<gray>in the mine (if that's allowed)."
+        - "<dark_gray>On a variant: while it's the current one."
+        - ""
+        - "<yellow>Click <gray>to edit"
+    enter:
+      name: "<gold>On enter"
+      lore:
+        - "<gray><count> <count:rule:rules>"
+        - "<gray>Run when a player walks or"
+        - "<gray>teleports into the mine."
+        - "<dark_gray>On a variant: while it's the current one."
+        - ""
+        - "<yellow>Click <gray>to edit"
+    leave:
+      name: "<gold>On leave"
+      lore:
+        - "<gray><count> <count:rule:rules>"
+        - "<gray>Run when a player walks or"
+        - "<gray>teleports out of the mine."
+        - "<dark_gray>On a variant: while it's the current one."
+        - ""
+        - "<yellow>Click <gray>to edit"
+    remaining:
+      name: "<gold>On blocks left"
+      lore:
+        - "<gray><count> <count:rule:rules>"
+        - "<gray>Run when the blocks left drop to"
+        - "<gray>set percents, like 50% or 0% (empty)."
+        - "<dark_gray>On a variant: while it's the current one."
+        - ""
+        - "<yellow>Click <gray>to edit"
+    timer:
+      name: "<gold>On timer"
+      lore:
+        - "<gray><count> <count:rule:rules>"
+        - "<gray>Run over and over, like every 30s."
+        - "<dark_gray>On a variant: while it's the current one."
+        - ""
+        - "<yellow>Click <gray>to edit"
+    reset:
+      name: "<gold>On reset"
+      lore:
+        - "<gray><count> <count:rule:rules>"
+        - "<gray>Run after a reset that placed this."
+        - ""
+        - "<yellow>Click <gray>to edit"
+    reset-mine:
+      name: "<gold>On reset"
+      lore:
+        - "<gray><count> <count:rule:rules>"
+        - "<gray>Run after every reset."
+        - "<dark_gray>Without rules here, the ones from"
+        - "<dark_gray>mine-defaults in config.yml run."
+        - ""
+        - "<yellow>Click <gray>to edit"
+    warning:
+      name: "<gold>On warning"
+      lore:
+        - "<gray><count> <count:rule:rules>"
+        - "<gray>Run at set times before a timer reset."
+        - "<dark_gray>Without rules here, the ones from"
+        - "<dark_gray>mine-defaults in config.yml run."
+        - ""
+        - "<yellow>Click <gray>to edit"
+    rule:
+      name: "<gold>Rule <number>"
+      lore:
+        - "<gray>Do: <white><actions>"
+        - "<gray>Only if: <white><conditions>"
+        - "<dark_gray><extras>"
+        - ""
+        - "<yellow>Click <gray>to edit"
+        - "<yellow>Shift left/right click <gray>to move up / down"
+        - "<yellow><key:key.drop> <gray>to delete"
+    add:
+      name: "<green>New rule"
+      lore:
+        - "<gray>Starts with one action, typed in chat."
+    help:
+      name: "<gold>How rules work"
+      lore:
+        - "<gray>Rules run from top to bottom."
+        - "<gray>Each one runs its actions if all its"
+        - "<gray>conditions hold. A final rule that ran"
+        - "<gray>stops the rules after it."
+
+  rule:
+    title: "<dark_gray><where>: on <trigger>, rule <number>"
+    title-actions: "<dark_gray>On <trigger>, rule <number>: do"
+    title-conditions: "<dark_gray>On <trigger>, rule <number>: only if"
+    title-else: "<dark_gray>On <trigger>, rule <number>: else"
+    match-any: "any block"
+    no-cooldown: "none"
+    last-action: "<prefix> <red>A rule needs an action. Delete the whole rule instead."
+    delete:
+      name: "<red>Delete this rule"
+      lore: ["<gray>Can be undone with /rm undo"]
+    actions:
+      name: "<gold>Actions: <yellow><count>"
+      lore:
+        - "<white><actions>"
+        - ""
+        - "<yellow>Click <gray>to edit"
+    conditions:
+      name: "<gold>Conditions: <yellow><count>"
+      lore:
+        - "<white><conditions>"
+        - "<gray>All must hold for the rule to run."
+        - "<gray>Join with <white>|| <gray>(or) and <white>&& <gray>(and)."
+        - ""
+        - "<yellow>Click <gray>to edit"
+    else:
+      name: "<gold>Else: <yellow><count>"
+      lore:
+        - "<white><actions>"
+        - "<gray>Run instead when the conditions"
+        - "<gray>(or the cooldown) stop the rule."
+        - ""
+        - "<yellow>Click <gray>to edit"
+    match:
+      name: "<gold>For blocks: <yellow><match>"
+      lore:
+        - "<gray>Only blocks matching this WorldEdit mask."
+        - ""
+        - "<yellow>Left click <gray>to type a mask"
+        - "<yellow>Right click <gray>for any block"
+    at:
+      name: "<gold>Runs at: <yellow><times>"
+      lore:
+        - "<gray>How long before the reset."
+        - ""
+        - "<yellow>Click <gray>to type times"
+    at-percent:
+      name: "<gold>Runs at: <yellow><percents>"
+      lore:
+        - "<gray>When the blocks left drop to these"
+        - "<gray>percents. 0% is when the mine is empty."
+        - ""
+        - "<yellow>Click <gray>to type percents"
+    every:
+      name: "<gold>Runs every: <yellow><time>"
+      lore:
+        - "<gray>How often the rule runs."
+        - ""
+        - "<yellow>Click <gray>to type a time"
+    cooldown:
+      name: "<gold>Cooldown: <yellow><time>"
+      lore:
+        - "<gray>After running, the rule waits this long"
+        - "<gray>before it runs again for the same player."
+        - ""
+        - "<yellow>Left click <gray>to type a time"
+        - "<yellow>Right click <gray>for no cooldown"
+    final:
+      name: "<gold>Final: <state>"
+      lore:
+        - "<gray>If this rule runs, the rules after"
+        - "<gray>it don't."
+        - ""
+        - "<yellow>Click <gray>to switch"
+
+  lines:
+    current: "<gray>Now: <white><line> <dark_gray>(click to paste it into chat)"
+    line:
+      name: "<gold><number>. <white><line>"
+      lore:
+        - "<yellow>Left click <gray>to retype"
+        - "<yellow>Shift left/right click <gray>to move up / down"
+        - "<yellow><key:key.drop> <gray>to remove"
+    add-action:
+      name: "<green>New action"
+      lore:
+        - "<gray>Runs after the others."
+    add-condition:
+      name: "<green>New condition"
+      lore:
+        - "<gray>Must hold too."
+
+  confirm:
+    title: "<dark_gray>Are you sure?"
+    delete:
+      name: "<green><bold>Confirm"
+      lore: ["<red>Deletes <mine> <gray>(/rm undo brings it back)"]
+
+custom:
+  example: "<gold>A text of your own, used in mine files as \\<lang:custom.example>"

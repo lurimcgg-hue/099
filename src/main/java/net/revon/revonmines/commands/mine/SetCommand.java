@@ -1,0 +1,90 @@
+package net.revon.revonmines.commands.mine;
+
+import com.mojang.brigadier.arguments.DoubleArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import io.papermc.paper.command.brigadier.Commands;
+import net.revon.revonmines.RevonMines;
+import net.revon.revonmines.command.SubCommand;
+import net.revon.revonmines.command.argument.MineTargetArgument.Kind;
+import net.revon.revonmines.command.AdminPermission;
+import net.revon.revonmines.command.argument.WorldEditBlockArgument;
+import net.revon.revonmines.model.BlockEntry;
+import net.revon.revonmines.model.MineDefinition;
+import net.revon.revonmines.model.Step;
+import net.revon.revonmines.model.Triggers;
+import net.revon.revonmines.lang.Message;
+
+import java.util.List;
+
+/**
+ * {@code /rm set <mine[:variant[:region]]> <block> [chance]}: adds a block to a block list, or changes the chance
+ * of a block already in it. Chances are relative weights.
+ */
+public class SetCommand extends SubCommand {
+
+    private static final double DEFAULT_CHANCE = 100;
+
+    public SetCommand(RevonMines plugin) {
+        super(plugin, "set", Message.SET_USAGE, Message.SET_DESCRIPTION);
+    }
+
+    @Override
+    protected void build(LiteralArgumentBuilder<CommandSourceStack> node) {
+        node.then(target(Kind.STEP)
+                // Commands.argument, not argument(): no forced server suggestions, so the client completes
+                // block ids and states with its own vanilla block state logic.
+                .then(Commands.argument("block", new WorldEditBlockArgument())
+                        .executes(ctx -> set(ctx, DEFAULT_CHANCE))
+                        .then(argument("chance", DoubleArgumentType.doubleArg(0.01))
+                                .suggests((ctx, builder) -> {
+                                    for (String s : new String[] { "100", "50", "25", "10", "5", "1" })
+                                        if (s.startsWith(builder.getRemaining()))
+                                            builder.suggest(s);
+                                    return builder.buildFuture();
+                                })
+                                .executes(ctx -> set(ctx, DoubleArgumentType.getDouble(ctx, "chance"))))));
+    }
+
+    private int set(CommandContext<CommandSourceStack> ctx, double chance) throws CommandSyntaxException {
+        // Kept exactly as typed: it's stored as-is and re-parsed by WorldEdit, so NBT survives.
+        String block = ctx.getArgument("block", String.class);
+        if (!AdminPermission.allowsBlock(ctx.getSource().getSender(), block))
+            throw fail(ctx.getSource().getSender(), Message.NO_NBT_PERMISSION);
+
+        return forEachTarget(ctx, (sender, mine, target) -> {
+            MineDefinition definition = mine.definition();
+            List<StepTargets.Located> steps = StepTargets.resolve(definition, target);
+            if (steps.isEmpty())
+                throw fail(sender, Message.SET_NO_STEP, target.raw());
+            if (steps.stream().noneMatch(s -> s.step().content() instanceof Step.Blocks))
+                throw fail(sender, Message.SET_PATTERN_STEP, target.raw());
+
+            // Keeps the block's rules and drops when only its chance changes
+            MineDefinition updated = StepTargets.update(definition, steps,
+                    entries -> new java.util.ArrayList<>(new Step.Blocks(entries).withChance(block, chance).entries()));
+
+            double total = StepTargets.resolve(updated, target).stream()
+                    .filter(s -> s.step().content() instanceof Step.Blocks)
+                    .findFirst()
+                    .map(s -> ((Step.Blocks) s.step().content()).entries().stream().mapToDouble(BlockEntry::chance).sum())
+                    .orElse(0.0);
+            Message.SET_SUCCESS.send(sender, mine.name(), block, format(chance), format(total));
+            return updated;
+        });
+    }
+
+    static int indexOf(List<BlockEntry> entries, String block) {
+        for (int i = 0; i < entries.size(); i++) {
+            if (entries.get(i).block().equalsIgnoreCase(block))
+                return i;
+        }
+        return -1;
+    }
+
+    static String format(double value) {
+        return value == Math.rint(value) ? String.valueOf((long) value) : String.valueOf(value);
+    }
+}

@@ -1,0 +1,174 @@
+package net.revon.revonmines.rules;
+
+import com.sk89q.worldedit.bukkit.BukkitAdapter;
+import com.sk89q.worldedit.math.Vector3;
+import net.revon.revonmines.api.ResetCause;
+import net.revon.revonmines.engine.ResetPlan;
+import net.revon.revonmines.engine.rules.RuleEvaluator;
+import net.revon.revonmines.runtime.Mine;
+import net.revon.revonmines.worldedit.CompiledMine;
+import org.bukkit.Location;
+import org.bukkit.block.Block;
+import org.bukkit.entity.Player;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.jetbrains.annotations.Nullable;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/** Fires triggers: collects the rules that apply, builds the context and runs them. Main thread only. */
+public final class RuleDispatcher {
+
+    public static final String BREAK = "break";
+    public static final String RESET = "reset";
+    public static final String WARNING = "warning";
+    public static final String PLACE = "place";
+    public static final String ENTER = "enter";
+    public static final String LEAVE = "leave";
+    public static final String REMAINING = "remaining";
+    public static final String TIMER = "timer";
+    public static final String HIT = "hit";
+
+    private RuleDispatcher() {
+    }
+
+    /** Context for a block event caused by a player (also used for {@code break-requires}). */
+    public static RuleContext blockContext(BlockBreakEvent event, Mine mine, CompiledMine compiled,
+            @Nullable String variant) {
+        Block block = event.getBlock();
+        return new RuleContext(BREAK, mine, compiled, variant, event.getPlayer(), block.getLocation(),
+                BukkitAdapter.asBlockType(block.getType()).id(), event, Map.of());
+    }
+
+    /** Context for a player near a mine, without an event (action bar). */
+    public static RuleContext playerContext(String trigger, Mine mine, CompiledMine compiled, Player player) {
+        return new RuleContext(trigger, mine, compiled, null, player, player.getLocation(), null, null, Map.of());
+    }
+
+    /** A player broke a block that {@code step} placed; {@code entry} is its block entry, if it's one. */
+    /**
+     * Runs the break rules.
+     *
+     * @return false if a rule ran {@code canceldrops}: then the block's custom drops don't drop either
+     */
+    public static boolean fireBreak(BlockBreakEvent event, Mine mine, CompiledMine compiled, ResetPlan.StepRef step,
+            @Nullable CompiledRules.Entry entry) {
+        RuleContext ctx = blockContext(event, mine, compiled, step.variant());
+        List<CompiledRule> rules = compiled.rules().forBlock(BREAK, step, entry);
+        if (!rules.isEmpty())
+            RuleEvaluator.run(rules, ctx);
+        return !DROPS_CANCELLED.remove(event);
+    }
+
+    /** Breaks whose drops a rule cancelled, until {@link #fireBreak} returns. Main thread only. */
+    private static final java.util.Set<BlockBreakEvent> DROPS_CANCELLED = java.util.Collections.newSetFromMap(
+            new java.util.WeakHashMap<>());
+
+    /** {@code canceldrops}: no vanilla drops, and no custom drops of the block. */
+    static void cancelDrops(BlockBreakEvent event) {
+        event.setDropItems(false);
+        DROPS_CANCELLED.add(event);
+    }
+
+    /** A hit on a block with {@code hits:} that didn't break it yet: {@code hits} so far of {@code maxHits}. */
+    public static void fireHit(BlockBreakEvent event, Mine mine, CompiledMine compiled, ResetPlan.StepRef step,
+            CompiledRules.Entry entry, int hits, int maxHits) {
+        List<CompiledRule> rules = compiled.rules().forBlock(HIT, step, entry);
+        if (rules.isEmpty())
+            return;
+        Block block = event.getBlock();
+        RuleEvaluator.run(rules, new RuleContext(HIT, mine, compiled, step.variant(), event.getPlayer(),
+                block.getLocation(), BukkitAdapter.asBlockType(block.getType()).id(), event, Map.of(
+                        "hit.number", String.valueOf(hits),
+                        "hit.left", String.valueOf(maxHits - hits),
+                        "hit.total", String.valueOf(maxHits))));
+    }
+
+    /** A reset with this plan just finished. */
+    public static void fireReset(Mine mine, CompiledMine compiled, ResetPlan plan, ResetCause cause) {
+        List<CompiledRule> rules = compiled.rules().forPlan(RESET, plan);
+        if (rules.isEmpty())
+            return;
+        RuleContext ctx = new RuleContext(RESET, mine, compiled, plan.variants().isEmpty() ? null
+                : plan.variants().getFirst(), null, center(compiled, plan), null, null, Map.of(
+                "reset.cause", cause.name().toLowerCase(java.util.Locale.ROOT)));
+        RuleEvaluator.run(rules, ctx);
+    }
+
+    /** The mine resets in {@code seconds}. */
+    public static void fireWarning(Mine mine, CompiledMine compiled, long seconds) {
+        List<CompiledRule> rules = compiled.rules().forWarning(seconds);
+        if (rules.isEmpty())
+            return;
+        RuleContext ctx = new RuleContext(WARNING, mine, compiled, null, null, center(compiled, ResetPlan.EMPTY),
+                null, null, Map.of(
+                        "warning.seconds", String.valueOf(seconds)));
+        RuleEvaluator.run(rules, ctx);
+    }
+
+    /** A player placed a block inside the mine. */
+    public static void firePlace(org.bukkit.event.block.BlockPlaceEvent event, Mine mine, CompiledMine compiled) {
+        ResetPlan plan = mine.currentPlan();
+        List<CompiledRule> rules = compiled.rules().forPlan(PLACE, plan);
+        if (rules.isEmpty())
+            return;
+        Block block = event.getBlockPlaced();
+        RuleEvaluator.run(rules, new RuleContext(PLACE, mine, compiled, firstVariant(plan), event.getPlayer(),
+                block.getLocation(), BukkitAdapter.asBlockType(block.getType()).id(), null, Map.of()));
+    }
+
+    /** {@code on-enter} or {@code on-leave}: a player walked or teleported into or out of the mine. */
+    public static void firePresence(String trigger, Mine mine, CompiledMine compiled, Player player, Location at) {
+        ResetPlan plan = mine.currentPlan();
+        List<CompiledRule> rules = compiled.rules().forPlan(trigger, plan);
+        if (!rules.isEmpty())
+            RuleEvaluator.run(rules, new RuleContext(trigger, mine, compiled, firstVariant(plan), player,
+                    at, null, null, Map.of()));
+    }
+
+    /**
+     * A break took the blocks left from {@code before} to {@code after} percent: runs the {@code on-remaining}
+     * rules with a percent in between.
+     */
+    public static void fireRemaining(BlockBreakEvent event, Mine mine, CompiledMine compiled, double before,
+            double after) {
+        ResetPlan plan = mine.currentPlan();
+        List<CompiledRule> rules = compiled.rules().forPlan(REMAINING, plan).stream()
+                .filter(rule -> rule.atPercent().stream().anyMatch(p -> before > p && after <= p))
+                .toList();
+        if (rules.isEmpty())
+            return;
+        Block block = event.getBlock();
+        RuleEvaluator.run(rules, new RuleContext(REMAINING, mine, compiled, firstVariant(plan), event.getPlayer(),
+                block.getLocation(), null, null, Map.of()));
+    }
+
+    /** {@code second} seconds since the server started: runs the {@code on-timer} rules due now. */
+    public static void fireTimer(Mine mine, CompiledMine compiled, long second) {
+        ResetPlan plan = mine.currentPlan();
+        List<CompiledRule> rules = compiled.rules().forPlan(TIMER, plan).stream()
+                .filter(rule -> second % rule.everySeconds() == 0)
+                .toList();
+        if (!rules.isEmpty())
+            RuleEvaluator.run(rules, new RuleContext(TIMER, mine, compiled, firstVariant(plan), null,
+                    center(compiled, plan), null, null, Map.of()));
+    }
+
+    private static @Nullable String firstVariant(ResetPlan plan) {
+        return plan.variants().isEmpty() ? null : plan.variants().getFirst();
+    }
+
+    /** Center of the first region the plan filled (or of the mine's first region). */
+    static Location center(CompiledMine compiled, ResetPlan plan) {
+        CompiledMine.CompiledRegion region = plan.steps().stream()
+                .map(compiled::step)
+                .flatMap(Optional::stream)
+                .map(CompiledMine.CompiledStep::region)
+                .findFirst()
+                .orElseGet(() -> compiled.regions().values().iterator().next());
+        Vector3 center = region.region().getCenter();
+        return new Location(BukkitAdapter.adapt(region.world()), center.x(), center.y(), center.z());
+    }
+}
