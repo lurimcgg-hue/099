@@ -1,0 +1,189 @@
+package net.revon.revonmines.gui;
+
+import net.revon.revonmines.lang.Lang;
+import net.revon.revonmines.lang.Message;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemFlag;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * Menu items whose name and lore come from the language files: {@code <key>.name} and {@code <key>.lore} (a list,
+ * optional). Placeholders work like in {@link Message}. A unit test checks every icon's texts exist.
+ */
+public final class Icons {
+
+    /** An item text in the language files with its named placeholders. */
+    public record Icon(String key, List<String> placeholders) {
+    }
+
+    private static final List<Icon> ALL = new ArrayList<>();
+
+    // ---- Navigation ----
+    public static final Icon BACK = of("gui.back");
+    public static final Icon CLOSE = of("gui.close");
+    public static final Icon PREVIOUS_PAGE = of("gui.previous-page", "page", "pages");
+    public static final Icon NEXT_PAGE = of("gui.next-page", "page", "pages");
+    public static final Icon CANCEL = of("gui.cancel");
+
+    // ---- Mine list ----
+    public static final Icon LIST_MINE = of("gui.list.mine", "mine", "display-name", "percent", "next");
+    public static final Icon LIST_MINE_SUSPENDED = of("gui.list.mine-suspended", "mine", "display-name", "problems");
+    public static final Icon LIST_MINE_BROKEN = of("gui.list.mine-broken", "mine");
+
+    // ---- Mine ----
+    public static final Icon MINE_COMPOSITION = of("gui.mine.composition", "blocks", "variants");
+    public static final Icon MINE_TIMER = of("gui.mine.timer", "timer");
+    public static final Icon MINE_REMAINING = of("gui.mine.remaining-below", "remaining");
+    public static final Icon MINE_RESET_CONDITIONS = of("gui.mine.reset-conditions", "timer", "remaining");
+    public static final Icon MINE_SETTINGS = of("gui.mine.settings", "warnings", "reset-message", "countdown");
+    public static final Icon MINE_NAME = of("gui.mine.name", "display-name", "mine");
+    public static final Icon MINE_ICON = of("gui.mine.icon", "source");
+    public static final Icon MINE_RESET = of("gui.mine.reset");
+    public static final Icon MINE_TELEPORT = of("gui.mine.teleport");
+    public static final Icon MINE_DELETE = of("gui.mine.delete", "mine");
+    public static final Icon MINE_RUNNING = of("gui.mine.running", "left", "total", "percent", "next", "last");
+    public static final Icon MINE_SUSPENDED = of("gui.mine.suspended", "problems", "mine");
+
+    // ---- Composition ----
+    public static final Icon VARIANT = of("gui.variants.variant", "variant", "odds", "steps");
+    public static final Icon VARIANT_ADD = of("gui.variants.add");
+    public static final Icon ODDS_EDIT = of("gui.odds.edit", "what", "odds", "explain");
+    public static final Icon ODDS_FIXED = of("gui.odds.fixed", "what", "odds");
+    public static final Icon DROPS_ROLL = of("gui.drops.roll", "mode", "description");
+    public static final Icon RULE_DELETE = of("gui.rule.delete");
+    public static final Icon STEP = of("gui.variant.step", "number", "region", "content", "replace", "odds");
+    public static final Icon VARIANTS_ROLL = of("gui.variants.roll", "mode", "description");
+    public static final Icon STEPS_ROLL = of("gui.variant.roll", "mode", "description");
+    public static final Icon STEP_ADD = of("gui.variant.add-step");
+    public static final Icon STEP_TYPE_BLOCKS = of("gui.step-type.blocks");
+    public static final Icon STEP_TYPE_PATTERN = of("gui.step-type.pattern");
+    public static final Icon STEP_TYPE_SCHEMATIC = of("gui.step-type.schematic");
+    public static final Icon REGION = of("gui.regions.region", "region", "type", "world");
+    public static final Icon REGION_EDIT = of("gui.regions.edit", "region", "type", "world", "used-by");
+    public static final Icon REGION_SCHEMATIC = of("gui.regions.schematic", "region", "file", "world", "used-by",
+            "rotate");
+    public static final Icon REGION_ADD = of("gui.regions.add");
+    public static final Icon MINE_REGIONS = of("gui.mine.regions", "count");
+    public static final Icon BLOCK = of("gui.blocks.block", "block", "chance", "percent", "drops", "extras");
+    public static final Icon BLOCKS_HELP = of("gui.blocks.help", "total");
+    public static final Icon DROP = of("gui.drops.drop", "item", "amount", "odds", "fortune", "conditions", "rules");
+    public static final Icon DROPS_VANILLA = of("gui.drops.vanilla", "state");
+    public static final Icon DROPS_MATCH_BY = of("gui.drops.match-by", "mode", "description");
+    public static final Icon DROPS_HARDNESS = of("gui.drops.hardness", "hardness");
+    public static final Icon DROPS_HITS = of("gui.drops.hits", "hits");
+    public static final Icon DROPS_HELP = of("gui.drops.help");
+
+    // ---- Rules ----
+    public static final Icon MINE_RULES = of("gui.mine.rules", "count");
+    public static final Icon VARIANT_RULES = of("gui.variant.rules", "count");
+    public static final Icon VARIANT_ICON = of("gui.variant.icon", "source");
+    public static final Icon RULES_BREAK = of("gui.rules.break", "count");
+    public static final Icon RULES_HIT = of("gui.rules.hit", "count");
+    public static final Icon RULES_RESET = of("gui.rules.reset", "count");
+    public static final Icon RULES_RESET_MINE = of("gui.rules.reset-mine", "count");
+    public static final Icon RULES_WARNING = of("gui.rules.warning", "count");
+    public static final Icon RULES_PLACE = of("gui.rules.place", "count");
+    public static final Icon RULES_ENTER = of("gui.rules.enter", "count");
+    public static final Icon RULES_LEAVE = of("gui.rules.leave", "count");
+    public static final Icon RULES_REMAINING = of("gui.rules.remaining", "count");
+    public static final Icon RULES_TIMER = of("gui.rules.timer", "count");
+    public static final Icon RULES_HELP = of("gui.rules.help");
+    public static final Icon RULE_ADD = of("gui.rules.add");
+    public static final Icon RULE = of("gui.rules.rule", "number", "actions", "conditions", "extras");
+    public static final Icon RULE_ACTIONS = of("gui.rule.actions", "count", "actions");
+    public static final Icon RULE_CONDITIONS = of("gui.rule.conditions", "count", "conditions");
+    public static final Icon RULE_ELSE = of("gui.rule.else", "count", "actions");
+    public static final Icon RULE_AT = of("gui.rule.at", "times");
+    public static final Icon RULE_AT_PERCENT = of("gui.rule.at-percent", "percents");
+    public static final Icon RULE_EVERY = of("gui.rule.every", "time");
+    public static final Icon RULE_MATCH = of("gui.rule.match", "match");
+    public static final Icon RULE_FINAL = of("gui.rule.final", "state");
+    public static final Icon RULE_COOLDOWN = of("gui.rule.cooldown", "time");
+    public static final Icon LINE = of("gui.lines.line", "number", "line");
+    public static final Icon ACTION_ADD = of("gui.lines.add-action");
+    public static final Icon CONDITION_ADD = of("gui.lines.add-condition");
+
+    // ---- Settings ----
+    public static final Icon SETTINGS_WARNINGS = of("gui.settings.warnings", "state", "source");
+    public static final Icon SETTINGS_WARNING_TIMES = of("gui.settings.warning-times", "times", "source");
+    public static final Icon SETTINGS_RESET_MESSAGE = of("gui.settings.reset-message", "state", "source");
+    public static final Icon SETTINGS_COUNTDOWN = of("gui.settings.countdown", "mode", "source");
+    public static final Icon SETTINGS_DISTANCE = of("gui.settings.broadcast-distance", "distance", "source");
+    public static final Icon SETTINGS_TELEPORT = of("gui.settings.reset-teleport", "mode", "source");
+    public static final Icon SETTINGS_DROPS_TO = of("gui.settings.drops-to", "mode", "source");
+    public static final Icon SETTINGS_HIT_DISPLAY = of("gui.settings.hit-display", "mode", "source");
+    public static final Icon SETTINGS_BREAK_REQUIRES = of("gui.settings.break-requires", "count", "source");
+    public static final Icon SETTINGS_BREAK_DENIED = of("gui.settings.break-denied", "text", "source");
+    public static final Icon STEP_REGION = of("gui.step.region", "region");
+    public static final Icon STEP_FILL = of("gui.step.fill", "content");
+    public static final Icon STEP_PATTERN = of("gui.step.pattern", "pattern");
+    public static final Icon STEP_SCHEMATIC = of("gui.step.schematic");
+
+    // ---- Confirm ----
+    public static final Icon CONFIRM_DELETE = of("gui.confirm.delete", "mine");
+
+    private Icons() {
+    }
+
+    private static Icon of(String key, String... placeholders) {
+        Icon icon = new Icon(key, List.of(placeholders));
+        ALL.add(icon);
+        return icon;
+    }
+
+    public static List<Icon> all() {
+        return Collections.unmodifiableList(ALL);
+    }
+
+    /** An item with the icon's name and lore in {@code viewer}'s language. */
+    public static ItemStack item(Material material, Icon icon, Player viewer, Object... args) {
+        return item(new ItemStack(material), icon, viewer, args);
+    }
+
+    public static ItemStack item(ItemStack base, Icon icon, Player viewer, Object... args) {
+        TagResolver[] placeholders = Message.placeholders(icon.key(), icon.placeholders(), args);
+        Component name = Lang.get().text(icon.key() + ".name", viewer, placeholders);
+        List<Component> lore = Lang.get().translations().has(icon.key() + ".lore")
+                ? Lang.get().lines(icon.key() + ".lore", viewer, placeholders) : List.of();
+        return named(base, name, lore);
+    }
+
+    /** Makes an item glint, e.g. for a switch that is on. */
+    public static ItemStack glow(ItemStack item, boolean glow) {
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null && glow) {
+            meta.setEnchantmentGlintOverride(true);
+            item.setItemMeta(meta);
+        }
+        return item;
+    }
+
+    public static ItemStack filler() {
+        return named(new ItemStack(Material.GRAY_STAINED_GLASS_PANE), Component.empty(), List.of());
+    }
+
+    private static ItemStack named(ItemStack base, Component name, List<Component> lore) {
+        ItemStack item = base.clone();
+        item.setAmount(1);
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null)
+            return item;
+        // Item texts are italic unless said otherwise
+        meta.displayName(name.decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE));
+        meta.lore(lore.stream()
+                .map(line -> line.decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE))
+                .toList());
+        meta.addItemFlags(ItemFlag.values());
+        item.setItemMeta(meta);
+        return item;
+    }
+}

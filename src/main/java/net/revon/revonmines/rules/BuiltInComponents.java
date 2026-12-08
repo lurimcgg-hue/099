@@ -1,0 +1,567 @@
+package net.revon.revonmines.rules;
+
+import io.papermc.paper.registry.RegistryAccess;
+import io.papermc.paper.registry.RegistryKey;
+import net.revon.revonmines.RevonMines;
+import net.revon.revonmines.items.ItemLibrary;
+import net.revon.revonmines.lang.Lang;
+import net.revon.revonmines.utils.helper.CompatibilityProvider;
+import net.kyori.adventure.title.Title;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Tag;
+import org.bukkit.command.CommandSender;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Predicate;
+
+/** The components RevonMines ships with. See the table in {@code docs/mine-format.md}. */
+public final class BuiltInComponents {
+
+    private static final String[] TEXT = { "m", "msg", "message", "text" };
+    private static final String[] COMMAND = { "c", "cmd", "command" };
+    private static final String[] ITEM = { "item", "i" };
+    private static final String[] AMOUNT = { "amount", "a" };
+
+    private BuiltInComponents() {
+    }
+
+    public static void register(RuleRegistry registry) {
+        // ---- Actions ----
+        registry.registerAction(new RuleComponents.Action() {
+            @Override
+            public void run(RuleContext ctx, RuleContext.Target target, Args args) {
+                if (target.player() != null)
+                    target.player().sendMessage(Lang.get().parseResolved(args.message(ctx, target, TEXT),
+                            target.player()));
+            }
+
+            @Override
+            public void validate(Args args) {
+                args.allowOnly(Set.of(TEXT));
+                args.require(TEXT);
+            }
+        }, "message", "msg");
+
+        registry.registerAction(new RuleComponents.Action() {
+            @Override
+            public void run(RuleContext ctx, RuleContext.Target target, Args args) {
+                if (target.player() != null)
+                    target.player().sendActionBar(Lang.get().parseResolved(args.message(ctx, target, TEXT),
+                            target.player()));
+            }
+
+            @Override
+            public void validate(Args args) {
+                args.allowOnly(Set.of(TEXT));
+                args.require(TEXT);
+            }
+        }, "actionbar");
+
+        registry.registerAction(new RuleComponents.Action() {
+            @Override
+            public void run(RuleContext ctx, RuleContext.Target target, Args args) {
+                if (target.player() == null)
+                    return;
+                String title = args.message(ctx, target, "t", "title");
+                String subtitle = args.message(ctx, target, "s", "subtitle");
+                Title.Times times = Title.Times.times(
+                        ticks(args.number(ctx, target, 10, "in", "fadein")),
+                        ticks(args.number(ctx, target, 40, "stay")),
+                        ticks(args.number(ctx, target, 10, "out", "fadeout")));
+                target.player().showTitle(Title.title(
+                        Lang.get().parseResolved(title == null ? "" : title, target.player()),
+                        Lang.get().parseResolved(subtitle == null ? "" : subtitle, target.player()), times));
+            }
+
+            @Override
+            public void validate(Args args) {
+                args.allowOnly(Set.of("t", "title", "s", "subtitle", "in", "fadein", "stay", "out", "fadeout"));
+                if (!args.has("t", "title") && !args.has("s", "subtitle"))
+                    throw new IllegalArgumentException("needs 't' (title) or 's' (subtitle)");
+                args.requireNumber(0, 72000, "in", "fadein");
+                args.requireNumber(0, 72000, "stay");
+                args.requireNumber(0, 72000, "out", "fadeout");
+            }
+        }, "title");
+
+        registry.registerAction(new RuleComponents.Action() {
+            @Override
+            public void run(RuleContext ctx, RuleContext.Target target, Args args) {
+                // String sound ids also work for resource pack sounds, unlike the Sound enum
+                String sound = args.text(ctx, target, "s", "sound");
+                float volume = (float) args.number(ctx, target, 1, "v", "volume");
+                float pitch = (float) args.number(ctx, target, 1, "p", "pitch");
+                if (target.player() != null)
+                    target.player().playSound(target.player().getLocation(), sound, volume, pitch);
+                else // a place (@origin, @ring, ...): everyone near it hears it
+                    target.location().getWorld().playSound(target.location(), sound, volume, pitch);
+            }
+
+            @Override
+            public void validate(Args args) {
+                args.allowOnly(Set.of("s", "sound", "v", "volume", "p", "pitch"));
+                args.require("s", "sound");
+                args.requireNumber(0, 100, "v", "volume");
+                args.requireNumber(0.5, 2, "p", "pitch");
+                String sound = args.raw("s", "sound");
+                if (!sound.contains("<") && !sound.contains("%") && !sound.matches("([a-z0-9_.-]+:)?[a-z0-9_./-]+"))
+                    throw new IllegalArgumentException("'" + sound + "' isn't a sound id like block.note_block.pling");
+            }
+        }, "sound");
+
+        registry.registerAction(new RuleComponents.Action() {
+            @Override
+            public void run(RuleContext ctx, RuleContext.Target target, Args args) {
+                String command = args.text(ctx, target, COMMAND);
+                if (command.startsWith("/"))
+                    command = command.substring(1);
+                boolean asPlayer = "player".equalsIgnoreCase(args.raw("as"));
+                CommandSender sender = asPlayer ? target.player() : Bukkit.getConsoleSender();
+                if (sender != null)
+                    Bukkit.dispatchCommand(sender, command);
+            }
+
+            @Override
+            public void validate(Args args) {
+                args.allowOnly(Set.of("c", "cmd", "command", "as"));
+                args.require(COMMAND);
+                String as = args.raw("as");
+                if (as != null && !as.equalsIgnoreCase("console") && !as.equalsIgnoreCase("player"))
+                    throw new IllegalArgumentException("'as' must be console or player");
+            }
+        }, "command", "cmd");
+
+        registry.registerAction(new RuleComponents.Action() {
+            @Override
+            public void run(RuleContext ctx, RuleContext.Target target, Args args) {
+                Player player = target.player();
+                if (player == null)
+                    return;
+                ItemStack item = item(ctx, target, args);
+                player.getInventory().addItem(item).values()
+                        .forEach(leftover -> player.getWorld().dropItemNaturally(player.getLocation(), leftover));
+            }
+
+            @Override
+            public void validate(Args args) {
+                validateItem(args);
+            }
+        }, "give");
+
+        registry.registerAction(new RuleComponents.Action() {
+            @Override
+            public void run(RuleContext ctx, RuleContext.Target target, Args args) {
+                // For players: where the event happened (the broken block), not at the player. For places
+                // (@randomInMine, @ring, ...): there.
+                Location at = target.player() == null ? target.location() : EffectComponents.origin(ctx);
+                at.getWorld().dropItemNaturally(at, item(ctx, target, args));
+            }
+
+            @Override
+            public void validate(Args args) {
+                validateItem(args);
+            }
+        }, "drop");
+
+        registry.registerAction(new RuleComponents.Action() {
+            @Override
+            public void run(RuleContext ctx, RuleContext.Target target, Args args) {
+                if (ctx.breakEvent() != null)
+                    RuleDispatcher.cancelDrops(ctx.breakEvent());
+            }
+
+            @Override
+            public void validate(Args args) {
+                args.allowOnly(Set.of());
+            }
+        }, "canceldrops");
+
+        registry.registerAction(new RuleComponents.Action() {
+            private boolean warned;
+
+            @Override
+            public void run(RuleContext ctx, RuleContext.Target target, Args args) {
+                if (target.player() == null || !vault())
+                    return;
+                double[] range = Args.range(args.text(ctx, target, AMOUNT));
+                if (range == null) { // math, like <var.mine.jackpot> * 0.1
+                    Double math = Args.math(args.raw(AMOUNT), ctx, target);
+                    if (math == null)
+                        return;
+                    range = new double[] { math, math };
+                }
+                double amount = range[0] + ThreadLocalRandom.current().nextDouble() * (range[1] - range[0]);
+                amount = Math.round(amount * 100) / 100.0;
+                if (amount != 0 && !VaultHook.pay(target.player(), amount) && !VaultHook.hasEconomy() && !warned) {
+                    warned = true;
+                    RevonMines.getInstance().getLogger().warning("money: Vault has no economy plugin (like "
+                            + "EssentialsX) to pay with");
+                }
+            }
+
+            @Override
+            public void validate(Args args) {
+                args.allowOnly(Set.of(AMOUNT));
+                args.require(AMOUNT);
+                if (!vault())
+                    throw new IllegalArgumentException("needs the Vault plugin and an economy plugin");
+                String amount = args.raw(AMOUNT);
+                if (Args.range(amount) == null && !isMath(amount))
+                    throw new IllegalArgumentException("'amount' must be a number like 10 or 2.5, a range like "
+                            + "5-20, math like <var.mine.jackpot> * 0.1, or negative to take money, got '" + amount + "'");
+            }
+        }, "money");
+
+        registry.registerAction(new RuleComponents.Action() {
+            private final Set<String> warned = new java.util.HashSet<>();
+
+            @Override
+            public void run(RuleContext ctx, RuleContext.Target target, Args args) {
+                if (!CompatibilityProvider.isSkriptEnabled())
+                    return;
+                String function = args.text(ctx, target, "f", "function");
+                String extra = args.text(ctx, target, "args");
+                List<String> values = extra == null || extra.isBlank() ? List.of()
+                        : java.util.Arrays.stream(extra.split(",")).map(String::trim).toList();
+                if (!net.revon.revonmines.skript.SkriptFunctions.call(function, target.player(),
+                        ctx.mine().name(), values) && warned.add(function))
+                    RevonMines.getInstance().getLogger().warning("skript: there's no Skript function '" + function
+                            + "' (used by mine " + ctx.mine().name() + ")");
+            }
+
+            @Override
+            public void validate(Args args) {
+                args.allowOnly(Set.of("f", "function", "args"));
+                args.require("f", "function");
+                if (!CompatibilityProvider.isSkriptEnabled())
+                    throw new IllegalArgumentException("needs the Skript plugin (2.15 or newer)");
+                String function = args.raw("f", "function");
+                if (!function.contains("<") && !function.matches("[\\p{L}\\p{N}_]+"))
+                    throw new IllegalArgumentException("'" + function + "' isn't a function name");
+            }
+        }, "skript");
+
+        VariableComponents.register(registry);
+        registry.registerAction(new RuleCallAction(), "rule", "call");
+        registry.registerAction(new DelayAction(), net.revon.revonmines.engine.rules.LineParser.DELAY, "wait");
+        EffectComponents.register(registry);
+
+        // ---- Targeters ----
+        registry.registerTargeter(new RuleComponents.Targeter() {
+            @Override
+            public List<RuleContext.Target> targets(RuleContext ctx, Args args) {
+                return List.of(ctx.triggerTarget());
+            }
+
+            @Override
+            public void validate(Args args) {
+                args.allowOnly(Set.of());
+            }
+        }, "trigger");
+
+        registry.registerTargeter(new RuleComponents.Targeter() {
+            @Override
+            public List<RuleContext.Target> targets(RuleContext ctx, Args args) {
+                List<RuleContext.Target> targets = new ArrayList<>();
+                for (Player player : Bukkit.getOnlinePlayers()) {
+                    if (ctx.compiled().contains(player.getLocation()))
+                        targets.add(new RuleContext.Target(player, player.getLocation()));
+                }
+                return targets;
+            }
+
+            @Override
+            public void validate(Args args) {
+                args.allowOnly(Set.of());
+            }
+        }, "playersinmine");
+
+        registry.registerTargeter(new RuleComponents.Targeter() {
+            @Override
+            public List<RuleContext.Target> targets(RuleContext ctx, Args args) {
+                double distance = args.number(ctx, null, 10, "d", "distance");
+                List<RuleContext.Target> targets = new ArrayList<>();
+                for (Player player : Bukkit.getOnlinePlayers()) {
+                    if (ctx.compiled().isNear(player.getLocation(), distance))
+                        targets.add(new RuleContext.Target(player, player.getLocation()));
+                }
+                return targets;
+            }
+
+            @Override
+            public void validate(Args args) {
+                args.allowOnly(Set.of("d", "distance"));
+                args.requireNumber(0, 1000, "d", "distance");
+            }
+        }, "playersnearmine", "pnm");
+
+        registry.registerTargeter(new RuleComponents.Targeter() {
+            @Override
+            public List<RuleContext.Target> targets(RuleContext ctx, Args args) {
+                double radius = args.number(ctx, null, 10, "r", "radius");
+                List<RuleContext.Target> targets = new ArrayList<>();
+                for (Player player : ctx.location().getWorld().getPlayers()) {
+                    if (player.getLocation().distanceSquared(ctx.location()) <= radius * radius)
+                        targets.add(new RuleContext.Target(player, player.getLocation()));
+                }
+                return targets;
+            }
+
+            @Override
+            public void validate(Args args) {
+                args.allowOnly(Set.of("r", "radius"));
+                args.requireNumber(0, 1000, "r", "radius");
+            }
+        }, "playersinradius", "pir");
+
+        // ---- Conditions ----
+        registry.registerCondition(new RuleComponents.Condition() {
+            @Override
+            public boolean test(RuleContext ctx, RuleContext.Target target, Args args) {
+                Player player = target != null && target.player() != null ? target.player() : ctx.player();
+                return player != null && player.hasPermission(args.text(ctx, target, "p", "perm", "permission"));
+            }
+
+            @Override
+            public void validate(Args args) {
+                args.allowOnly(Set.of("p", "perm", "permission"));
+                args.require("p", "perm", "permission");
+            }
+        }, "permission", "perm");
+
+        registry.registerCondition(new RuleComponents.Condition() {
+            @Override
+            public boolean test(RuleContext ctx, RuleContext.Target target, Args args) {
+                return ThreadLocalRandom.current().nextDouble() * 100 < args.number(ctx, target, 0, "c", "chance");
+            }
+
+            @Override
+            public void validate(Args args) {
+                args.allowOnly(Set.of("c", "chance"));
+                args.require("c", "chance");
+                args.requireNumber(0, 100, "c", "chance");
+            }
+        }, "chance");
+
+        registry.registerCondition(new RuleComponents.Condition() {
+            @Override
+            public boolean test(RuleContext ctx, RuleContext.Target target, Args args) {
+                String cause = ctx.extra().get("reset.cause");
+                if (cause == null)
+                    return false;
+                for (String wanted : args.text(ctx, target, "c", "cause").split(","))
+                    if (wanted.trim().equalsIgnoreCase(cause))
+                        return true;
+                return false;
+            }
+
+            @Override
+            public void validate(Args args) {
+                args.allowOnly(Set.of("c", "cause"));
+                args.require("c", "cause");
+                for (String cause : args.raw("c", "cause").split(",")) {
+                    String name = cause.trim().toUpperCase(Locale.ROOT);
+                    if (java.util.Arrays.stream(net.revon.revonmines.api.ResetCause.values())
+                            .noneMatch(c -> c.name().equals(name)))
+                        throw new IllegalArgumentException("'" + cause.trim() + "' isn't a reset cause (timer, "
+                                + "remaining, command, plugin)");
+                }
+            }
+        }, "resetcause", "cause");
+
+        registry.registerCondition(new RuleComponents.Condition() {
+            @Override
+            public boolean test(RuleContext ctx, RuleContext.Target target, Args args) {
+                Player player = player(ctx, target);
+                Enchantment enchantment = enchantment(args.text(ctx, target, "e", "enchant", "enchantment"));
+                if (player == null || enchantment == null)
+                    return false;
+                int level = player.getInventory().getItemInMainHand().getEnchantmentLevel(enchantment);
+                return level > 0 && level >= args.number(ctx, target, 1, "min")
+                        && level <= args.number(ctx, target, Integer.MAX_VALUE, "max");
+            }
+
+            @Override
+            public void validate(Args args) {
+                args.allowOnly(Set.of("e", "enchant", "enchantment", "min", "max"));
+                args.require("e", "enchant", "enchantment");
+                args.requireNumber(1, 255, "min");
+                args.requireNumber(1, 255, "max");
+                String name = args.raw("e", "enchant", "enchantment");
+                if (!hasPlaceholder(name) && enchantment(name) == null)
+                    throw new IllegalArgumentException("unknown enchantment '" + name + "'");
+            }
+        }, "enchant", "enchantment");
+
+        registry.registerCondition(new RuleComponents.Condition() {
+            @Override
+            public boolean test(RuleContext ctx, RuleContext.Target target, Args args) {
+                Player player = player(ctx, target);
+                if (player == null)
+                    return false;
+                Material held = player.getInventory().getItemInMainHand().getType();
+                for (String type : args.text(ctx, target, "t", "type").split(",")) {
+                    Predicate<Material> matcher = toolMatcher(type.trim());
+                    if (matcher != null && matcher.test(held))
+                        return true;
+                }
+                return false;
+            }
+
+            @Override
+            public void validate(Args args) {
+                args.allowOnly(Set.of("t", "type"));
+                args.require("t", "type");
+                String types = args.raw("t", "type");
+                if (hasPlaceholder(types))
+                    return;
+                for (String type : types.split(",")) {
+                    if (toolMatcher(type.trim()) == null)
+                        throw new IllegalArgumentException("'" + type.trim() + "' isn't a tool type (" + String.join(", ",
+                                TOOL_TAGS.keySet()) + ", hand), an item id like shears or an item tag like #minecraft:pickaxes");
+                }
+            }
+        }, "tool");
+
+        registry.registerCondition(new RuleComponents.Condition() {
+            @Override
+            public boolean test(RuleContext ctx, RuleContext.Target target, Args args) {
+                Player player = player(ctx, target);
+                if (player == null)
+                    return false;
+                String input = args.text(ctx, target, ITEM);
+                // Library items are cached by the library itself and may change with /rm item save
+                ItemStack wanted = input.trim().startsWith(ItemLibrary.PREFIX) ? parseItem(input)
+                        : itemCache.computeIfAbsent(input, BuiltInComponents::parseItem);
+                if (wanted == null)
+                    return false;
+                // "diamond_pickaxe" matches any diamond pickaxe; with components or from the library it must match
+                // exactly
+                boolean exact = args.raw(ITEM).contains("[") || args.raw(ITEM).trim().startsWith(ItemLibrary.PREFIX);
+                String hand = args.raw("hand");
+                PlayerInventory inventory = player.getInventory();
+                boolean main = !"off".equalsIgnoreCase(hand) && matches(inventory.getItemInMainHand(), wanted, exact);
+                boolean off = ("off".equalsIgnoreCase(hand) || "any".equalsIgnoreCase(hand))
+                        && matches(inventory.getItemInOffHand(), wanted, exact);
+                return main || off;
+            }
+
+            @Override
+            public void validate(Args args) {
+                args.allowOnly(Set.of("item", "i", "hand"));
+                args.require(ITEM);
+                String hand = args.raw("hand");
+                if (hand != null && !Set.of("main", "off", "any").contains(hand.toLowerCase(Locale.ROOT)))
+                    throw new IllegalArgumentException("'hand' must be main, off or any");
+                String item = args.raw(ITEM);
+                if (!hasPlaceholder(item))
+                    RevonMines.getInstance().getItemLibrary().create(item); // throws IllegalArgumentException for bad items
+            }
+        }, "holding");
+    }
+
+    /** {@code tool{type=...}} shorthands. */
+    private static final Map<String, Tag<Material>> TOOL_TAGS = new LinkedHashMap<>();
+
+    static {
+        TOOL_TAGS.put("pickaxe", Tag.ITEMS_PICKAXES);
+        TOOL_TAGS.put("axe", Tag.ITEMS_AXES);
+        TOOL_TAGS.put("shovel", Tag.ITEMS_SHOVELS);
+        TOOL_TAGS.put("hoe", Tag.ITEMS_HOES);
+        TOOL_TAGS.put("sword", Tag.ITEMS_SWORDS);
+    }
+
+    /** Parsed {@code holding{item=...}} items. Main thread only. */
+    private static final Map<String, @Nullable ItemStack> itemCache = new HashMap<>();
+
+    private static @Nullable Player player(RuleContext ctx, RuleContext.@Nullable Target target) {
+        return target != null && target.player() != null ? target.player() : ctx.player();
+    }
+
+    private static boolean hasPlaceholder(String value) {
+        return value.contains("<") || value.contains("%");
+    }
+
+    private static @Nullable Enchantment enchantment(@Nullable String name) {
+        if (name == null)
+            return null;
+        NamespacedKey key = NamespacedKey.fromString(name.trim().toLowerCase(Locale.ROOT));
+        return key == null ? null : RegistryAccess.registryAccess().getRegistry(RegistryKey.ENCHANTMENT).get(key);
+    }
+
+    /** {@code pickaxe}, {@code hand}, an item id ({@code shears}) or an item tag ({@code #minecraft:pickaxes}). */
+    private static @Nullable Predicate<Material> toolMatcher(String type) {
+        String lower = type.toLowerCase(Locale.ROOT);
+        Tag<Material> shorthand = TOOL_TAGS.get(lower);
+        if (shorthand != null)
+            return shorthand::isTagged;
+        if (lower.equals("hand"))
+            return Material::isAir;
+        if (lower.startsWith("#")) {
+            NamespacedKey key = NamespacedKey.fromString(lower.substring(1));
+            Tag<Material> tag = key == null ? null : Bukkit.getTag(Tag.REGISTRY_ITEMS, key, Material.class);
+            return tag == null ? null : tag::isTagged;
+        }
+        Material material = Material.matchMaterial(lower);
+        return material == null || !material.isItem() ? null : material::equals;
+    }
+
+    private static @Nullable ItemStack parseItem(String item) {
+        try {
+            return RevonMines.getInstance().getItemLibrary().create(item);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    private static boolean matches(ItemStack held, ItemStack wanted, boolean exact) {
+        return exact ? held.isSimilar(wanted) : held.getType() == wanted.getType();
+    }
+
+    private static boolean vault() {
+        return Bukkit.getPluginManager().isPluginEnabled("Vault");
+    }
+
+    private static java.time.Duration ticks(double ticks) {
+        return java.time.Duration.ofMillis((long) (ticks * 50));
+    }
+
+    /** Whether {@code value} is math (or a placeholder), not a comparison. */
+    private static boolean isMath(String value) {
+        try {
+            return !net.revon.revonmines.engine.rules.Expression.parse(value).isCondition();
+        } catch (net.revon.revonmines.engine.rules.Expression.ExpressionException e) {
+            return false;
+        }
+    }
+
+    private static ItemStack item(RuleContext ctx, RuleContext.Target target, Args args) {
+        ItemStack item = RevonMines.getInstance().getItemLibrary().create(args.text(ctx, target, ITEM));
+        item.setAmount((int) Math.max(1, args.number(ctx, target, 1, AMOUNT)));
+        return item;
+    }
+
+    private static void validateItem(Args args) {
+        args.allowOnly(Set.of("item", "i", "amount", "a"));
+        args.require(ITEM);
+        args.requireNumber(1, 6400, AMOUNT);
+        String item = args.raw(ITEM);
+        if (!item.contains("<") && !item.contains("%"))
+            RevonMines.getInstance().getItemLibrary().create(item); // throws IllegalArgumentException for bad items
+    }
+}

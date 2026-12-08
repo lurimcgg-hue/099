@@ -1,0 +1,840 @@
+# RevonMines v3 mine format
+
+Design spec for mine files. Work in progress: the format stays at `format-version: 1` and may change freely
+until the first public release.
+
+## Concepts
+
+| Term | Meaning |
+|---|---|
+| **Mine** | A named set of regions that regenerate. One file per mine: `plugins/RevonMines/mines/<name>.yml`. |
+| **Region** | A named shape: any WorldEdit selection, or a schematic placement. Defined once per mine. |
+| **Variant** | One possible outcome of a reset. A reset rolls one variant (by default by weight) and runs its steps. |
+| **Step** | "Fill region X with this content." Steps run in order; later steps overwrite earlier ones where regions overlap. |
+| **Block entry** | One block in a step's `blocks:` list, with a chance and optional triggers. |
+| **Reset conditions** | When a mine resets: timer, percentage of blocks left, manually. |
+| **Trigger** | An event in a mine (`on-break`, `on-reset`, ...) that runs **rules**. |
+| **Rule** | **Actions** run at **targets** if **conditions** hold. MythicMobs-style lines. |
+
+## Full example
+
+```yaml
+format-version: 1
+name: Diamond_Mine
+display-name: "&bDiamond Mine"
+
+regions:
+  cube:
+    type: cuboid
+    world: world
+    min: [100, 50, 100]
+    max: [120, 70, 120]
+  center:
+    type: cuboid
+    world: world
+    min: [109, 59, 109]
+    max: [111, 61, 111]
+
+variants:
+  normal:
+    weight: 90
+    steps:
+      - fill: cube
+        blocks: &ores
+          - { block: stone, chance: 65 }
+          - { block: diamond_ore, chance: 35 }
+
+  jackpot:
+    weight: 10
+    steps:
+      - fill: cube
+        blocks: *ores
+      - fill: center
+        blocks:
+          - block: diamond_block
+            chance: 100
+            on-break:
+              - message{m="&bYou found a rare diamond block!"} @trigger
+
+reset:
+  timer: 10m
+  remaining-below: 25%
+
+on-reset:
+  - message{m="&7<mine.display-name> &7has been reset."} @playersNearMine{d=10}
+```
+
+## Mine
+
+| Key | Type | Default | |
+|---|---|---|---|
+| `format-version` | int | required | Used by migrations. |
+| `name` | string | file name | `[A-Za-z0-9_-]+`, unique. |
+| `display-name` | string | `name` | `&` colors. |
+| `icon` | item | picked | The item shown for the mine in the menus, in `/give` syntax (`diamond_pickaxe`, `player_head[profile={...}]`) or a library item (`@name`). Without it, the icon of the variant picked most often. In the mine menu, click an item in your inventory to use it. |
+| `regions` | map name → region | required | |
+| `variants` | map name → variant | required | Rolled with `variants-roll`. |
+| `variants-roll` | roll mode | `weighted` | See [Roll modes](#roll-modes). |
+| `reset` | reset conditions | none | Without any, the mine only resets manually. |
+| `on-<trigger>` | rules | none | Mine-level triggers, see [Triggers](#triggers). |
+| `settings` | settings | defaults | See [Settings](#settings). |
+
+## Regions
+
+Any WorldEdit selection type, plus schematics. Coordinates are `[x, y, z]` (or `[x, z]` where noted).
+
+| `type` | Keys |
+|---|---|
+| `cuboid` | `min`, `max` |
+| `poly2d` | `points: [[x, z], ...]`, `min-y`, `max-y` |
+| `ellipsoid` | `center`, `radius: [rx, ry, rz]` (a sphere is an ellipsoid with equal radii) |
+| `cylinder` | `center`, `radius: [rx, rz]`, `min-y`, `max-y` |
+| `convex` | `points: [[x, y, z], ...]` |
+| `schematic` | `file` (in `plugins/RevonMines/schematics/`), `origin`, optional `rotate: 0/90/180/270` |
+
+All regions also take `world`. Region names follow the same rules as mine names.
+
+A step on a `schematic` region without `blocks:`/`pattern:` pastes the schematic as it is. With `blocks:` or a
+`pattern:`, it fills the schematic's shape (its non-air blocks, rotated and placed like a paste) instead, so a
+dome or statue can refill with ores. Regions are added with `/rm region add <mine> <name> [schematic]` (your
+WorldEdit selection, or a schematic placed where you stand), moved with `/rm redefine` and removed with
+`/rm region remove <mine:region>` (only when no step uses them), or in the GUI.
+
+A step is filled with a pattern with `/rm pattern <mine[:variant[:region]]> <pattern>` (a region no step of the
+variant fills yet gets a new step), or in the GUI.
+
+## Variants
+
+| Key | Type | Default | |
+|---|---|---|---|
+| `weight` | number > 0 | `1` | Relative: `90`/`10` and `9`/`1` are the same odds. |
+| `icon` | item | picked | The item shown for the variant in the menus, like the mine's `icon`. Without it, the rarest block of its last step. |
+| `steps` | list of steps | required | May be empty (`steps: []`): the variant places nothing. |
+| `steps-roll` | roll mode | `all` | `all` runs every step in order, each with its own `chance`. |
+| `on-<trigger>` | rules | none | Variant-level triggers. |
+
+## Steps
+
+| Key | Type | | |
+|---|---|---|---|
+| `fill` | region name | required | |
+| `blocks` | list of block entries | one of `blocks`/`pattern` | Editable in the GUI; supports per-block triggers. |
+| `pattern` | WorldEdit pattern | one of `blocks`/`pattern` | Anything `//set` accepts (`##ores`, `50%stone,50%andesite`, ...). Passed to WorldEdit/FAWE as is. |
+| `chance` | 0-100 | `100` | Percent of resets the step runs in (`100` = every reset), e.g. a glass cube with a diamond core in 10% of resets. With `steps-roll: weighted` it is the weight. |
+| `replace` | `all` / `air` | `all` | `air`: only refill mined-out (air) spots, keep blocks that are still there. Not for steps that paste a schematic. |
+| `on-<trigger>` | rules | none | Step-level triggers. With `pattern:`, rules use `match:` to pick blocks. |
+
+A `pattern` that is only `N%block,N%block,...` is read as a `blocks:` list (so the GUI can show it) and saved
+as `blocks:`.
+
+### Block entries
+
+| Key | Type | | |
+|---|---|---|---|
+| `block` | block | required | WorldEdit block syntax incl. states and NBT: `oak_stairs[facing=north]`, `player_head{profile:{name:"Notch"}}`. |
+| `chance` | number > 0 | required | Relative weight within the step. |
+| `on-<trigger>` | rules | none | Only fire for this block **as placed by this step**. |
+| `drops` | list or section | none | Custom drops, see below. |
+| `match-by` | `type`, `states`, `nbt` | `type` | Which broken blocks count as this entry (for its rules, drops and the blocks left), see below. |
+| `hardness` | number 0.01-1000 | `1` | How long one hit takes compared to normal: `2` twice as long, `0.5` half. Efficiency, Haste and the tool still count. |
+| `hits` | whole number 1-10000 | `1` | How many times the block must be mined before it breaks, see below. |
+
+**Hardness and hits.** With `hardness`, a player digging the block breaks it slower or faster (the game itself shows
+it, with the normal cracks). With `hits: 5`, mining the block four times only cracks it more; the fifth time it
+breaks. Every hit but the last runs `on-hit` rules (`<hit.number>`, `<hit.left>`, `<hit.total>`) and wears the tool
+down; only the last hit runs `on-break`, gives drops and counts for the blocks left. Everyone near sees the cracks; the
+player hitting it also sees the hits left (`hit-display` in the settings). The damage stays until the block breaks or
+the mine resets, not over restarts. In creative mode blocks break right away. Both work together: `hardness: 2` with
+`hits: 5` is five slow hits.
+
+```yaml
+- block: player_head{profile:{name:"Ruby"}}
+  match-by: nbt
+  chance: 1
+  hardness: 2
+  hits: 5
+  on-hit:
+    - sound{s=block.anvil.land, volume=0.3}
+```
+
+**`match-by`.** By default a broken block is this entry if it has the same type: redstone ore that lit up when it was
+hit is still the `redstone_ore` entry, a log is still the log whatever way it faces. Two entries with the same type
+in one step can't be told apart that way, so that's an error if one of them has rules or drops.
+
+- `states`: the type and the block states written in `block` must match; states not written there don't matter.
+  `note_block[instrument=basedrum,note=5]` is that note block whether it's powered or not.
+- `nbt`: like `states`, and the NBT written in `block` must be on the block. More NBT may be there (the game adds
+  some). Lists only need the written elements somewhere in them. For heads with skins:
+  `player_head{profile:{name:"Ruby"}}`.
+
+The most specific entry wins: `nbt` entries are checked first, then `states`, then `type`. Among those, entries that
+name more states (and NBT) come first, then file order decides. So `oak_stairs[waterlogged=true]` is checked before
+a plain `oak_stairs` with `match-by: states`, and a plain `note_block` entry catches all note blocks that none of the
+`states` entries matched.
+
+Blocks of plugins like ItemsAdder, Oraxen or Nexo are vanilla block states with their own texture (mostly note
+blocks, mushroom blocks or tripwire). Write the state the plugin uses for the block (F3 shows it) and set
+`match-by: states`: WorldEdit places it, the plugin gives it its texture, hardness and drops, and RevonMines tells
+the blocks apart for rules and drops. Furniture (entities) can't be placed in a mine.
+
+```yaml
+blocks:
+  - block: redstone_ore            # lit or not
+    chance: 60
+    drops:
+      - item: redstone
+        amount: 4-6
+  - block: note_block[instrument=basedrum,note=5,powered=false]
+    match-by: states               # a custom ore of a resource pack plugin
+    chance: 5
+  - block: player_head{profile:{name:"Ruby"}}
+    match-by: nbt
+    chance: 1
+```
+
+### Drops
+
+```yaml
+- block: diamond_ore
+  chance: 35
+  drops:                                  # a list replaces the vanilla drops
+    - item: diamond
+      amount: 1-2
+      fortune: true
+      if: [ "!enchant{e=silk_touch}" ]
+    - item: diamond_ore
+      if: [ "enchant{e=silk_touch}" ]
+    - item: "@legendary_key"
+      chance: 0.01
+      on-drop:                            # rules that run when it drops
+        - sound{s=ui.toast.challenge_complete} @trigger
+        - title{t="<gold>Legendary key!", s=""} @trigger
+    - { item: emerald, chance: 5 }
+- block: stone
+  chance: 65
+  drops:                                  # a section can keep them
+    replace: false                        # default true
+    roll: each                            # each (default) or weighted, see below
+    items: [ { item: coal, chance: 10 } ]
+```
+
+| Item key | Type | Default | |
+|---|---|---|---|
+| `item` | item | required | Vanilla `/give` syntax: `diamond`, `diamond_sword[enchantments={sharpness:5}]`. A plain string works for `item` alone. |
+| `amount` | `N` or `N-M` | `1` | Random within the range. |
+| `chance` | 0-100 | `100` | Percent chance this item drops (every item rolls on its own). With `roll: weighted` it is the weight. |
+| `fortune` | boolean | `false` | Fortune multiplies the amount like vanilla ores (1 to level + 1, Fortune III averages 2.2x). |
+| `if` | conditions | none | All must hold, e.g. `enchant{e=silk_touch}`, `tool{type=pickaxe}`, `permission{p=vip}`. |
+| `on-drop` | rules | none | Run when this item drops, after it was handed out (like `on-break`, `@trigger` is the player). `<drop.item>` and `<drop.amount>` say what dropped. No `match:`. |
+
+`roll` in the section form picks the items: `each` (default) rolls every item's `chance` on its own, so several
+or none can drop; `weighted` (or `weighted{count=N}`) drops exactly one (N) of the items whose `if` holds, with
+the chances as weights. A beacon that drops itself 90% of the time and an enchanted beacon otherwise:
+
+```yaml
+drops:
+  roll: weighted
+  items:
+    - { item: beacon, chance: 90 }
+    - { item: "@enchanted_beacon", chance: 10 }
+```
+
+### Item library
+
+Detailed items (names, lore, enchantments, custom data, player heads) don't need to be written out. Hold the
+item and run `/rm item save <name>`; it's stored in `plugins/RevonMines/items.yml` and keeps working
+across Minecraft updates. Items can also be written there by hand in `/give` syntax
+(`my_item: { item: "diamond[...]" }`). Use them anywhere an item goes as `@name`:
+
+```yaml
+drops:
+  - { item: "@rare_pickaxe", chance: 1 }       # quotes are needed: YAML can't start a value with @
+on-break:
+  - give{item=@vip_key}
+```
+
+`/rm item give <name> [player] [amount]`, `/rm item list`, `/rm item delete <name>`. Saving or deleting an item
+updates the mines that use it; after editing `items.yml` by hand, `/rm reload`. `holding{item=@name}` matches the
+item exactly.
+
+Drops follow `settings.drops-to`, don't drop in creative mode, and don't depend on the tool (use `if:` or
+`break-requires`). Vanilla XP still drops. The `drop`/`give`/`canceldrops` actions still work for rewards in rules.
+
+## Roll modes
+
+Used by `variants-roll` and `steps-roll`.
+
+| Mode | Behavior |
+|---|---|
+| `weighted` | Pick exactly one entry by `weight`. |
+| `weighted{count=N}` | Pick N different entries by `weight`. |
+| `each` | Every entry rolls its own `chance` independently. |
+| `all` | Every entry, in order. For steps: each still rolls its `chance` (default 100, so always). |
+| `cycle` | The next entry each time, round-robin. |
+
+## Reset conditions
+
+```yaml
+reset:
+  timer: 10m              # s, m, h, d
+  remaining-below: 25%    # blocks left in the mine
+```
+
+Any condition that is met resets the mine. "Blocks left" is counted on reset and decremented on each break
+(cheap; blocks placed or removed by other means aren't tracked).
+
+## Settings
+
+```yaml
+settings:
+  reset-teleport: top                  # top | none | location
+  reset-teleport-location: { world: world, x: 110.5, y: 125, z: 110.5, yaw: 0, pitch: 0 }
+  drops-to: ground                     # ground | inventory
+  warnings: true                       # chat countdown before a timer reset
+  warning-times: [60s, 20s, 5s]
+  reset-message: true                  # a message after each reset
+  countdown: bossbar                   # actionbar | bossbar | none (mines with a timer)
+  broadcast-distance: 10
+  warning-text: "<aqua><mine> <gray>resets in <green><time>"   # optional, see "Language system"
+  break-requires: [ "permission{p=mines.use}" ]
+  break-denied: "&cYou can't mine here yet!"
+```
+
+| Key | Default | |
+|---|---|---|
+| `reset-teleport` | `top` | Players inside a region that gets refilled: `top` puts them on top of that region, `location` sends them to `reset-teleport-location`, `none` leaves them. |
+| `reset-teleport-location` | none | Required for `reset-teleport: location`. `yaw`/`pitch` default to 0. |
+| `drops-to` | `ground` | `inventory` puts the drops of mine blocks into the player's inventory (what doesn't fit drops). Works with Fortune, Silk Touch and other plugins' drop changes. |
+| `warnings` | `false` | Chat countdown at each of `warning-times` before a timer reset. |
+| `warning-times` | 60s, 20s, 5s | When the warnings come. |
+| `reset-message` | `false` | A message after each reset (any cause). |
+| `countdown` | `none` | A countdown to the next reset for mines with a reset timer: `actionbar` (above the hotbar), `bossbar` (a boss bar that empties as the reset gets closer) or `none`. Older files with `actionbar: true/false` still load. |
+| `broadcast-distance` | `5` | These three go to players inside the mine or within this many blocks of it. |
+| `warning-text`, `reset-text`, `countdown-text` | language file | Own texts instead of the language file's `mine.*` texts (the same for every player). `<mine>` is the display name, `<time>`/`<time-short>`/`<time-long>` the time left (see "Times"); rule placeholders like `<mine.next-reset>` work too. |
+| `hit-display` | `text` | How the hits left of a block with `hits` are shown to the player hitting it: `text` (floating at the block, only they see it), `bossbar`, `actionbar` or `none` (only the cracks). |
+| `hit-text` | language file | Own text for that display instead of `mine.hit`. `<hp>` is the hits left, `<max-hp>` all hits, `<bar>` a bar of them. |
+| `break-requires` | none | Conditions (rule syntax) that must all hold to break a mine block, checked after protection plugins. Bypass: `revonmines.bypass.requirements` (not in `revonmines.*`). |
+| `break-denied` | none | Message when `break-requires` denies a break. |
+
+All settings are optional. What a mine doesn't set comes from `mine-defaults`, then from the defaults above.
+
+## Mine defaults
+
+`config.yml` has a `mine-defaults` section with `settings:` and mine-level triggers (`on-reset`, `on-warning`,
+`on-break`), written like in a mine file. They apply to every mine that doesn't set them itself:
+
+- settings key by key: a mine with only `drops-to: inventory` still gets the default countdown;
+- triggers per trigger: a mine with its own `on-reset` doesn't get the default one. `on-warning: []` turns the
+  default warnings off for a mine, `countdown: none` the default countdown.
+
+The defaults are never copied into mine files, so changing them changes every mine that uses them.
+`/rm reload` re-reads them; with problems, the previous defaults stay in use and the problems are listed.
+
+## Triggers
+
+A trigger is a key `on-<name>` whose value is a list of rules. The "Levels" column says where it can be used. On a
+variant, mine-wide triggers only run while that variant is the mine's current one (picked by the last reset). Drop
+items have their own `on-drop` (see "Drops").
+
+| Trigger | Fires when | `@trigger` is | Levels |
+|---|---|---|---|
+| `on-break` | A player breaks a block in the mine. | the player | all |
+| `on-hit` | A player mines a block with `hits` and it doesn't break yet. | the player | all |
+| `on-place` | A player places a block in the mine (if protection allows it). | the player | mine, variant |
+| `on-enter` | A player walks into the mine's regions, or teleports, respawns or logs in there. | the player | mine, variant |
+| `on-leave` | A player walks or teleports out of them (also when a reset moves them out). Logging out doesn't count. | the player | mine, variant |
+| `on-remaining` | The blocks left drop to a percent in `at:` (`[50%, 10%, 0%]`; `0%` is empty). Each percent fires once until the next reset. | the player whose break did it | mine, variant |
+| `on-timer` | Every `every:` (`30s`, `5m`), whether players are around or not. | nobody | mine, variant |
+| `on-warning` | The timer is about to reset the mine. Every rule needs `at:`. | nobody | mine |
+| `on-reset` | The mine has been reset (before players stuck in the new blocks are moved out). | nobody | all |
+
+`match:` only works in `on-break` and `on-place`. `<mine.players>` counts the players inside the mine, so a timer
+that should only run while someone is mining can use `if: [ "<mine.players> > 0" ]`:
+
+```yaml
+on-enter:
+  - title{t="<aqua><mine.display-name>", s="<gray><mine.remaining-percent>% left"} @trigger
+on-remaining:
+  - at: [ 50%, 10% ]
+    do:
+      - message{m="<gold><mine.display-name> <gray>is down to <mine.remaining-percent>%"} @playersNearMine
+  - at: 0%
+    do:
+      - message{m="<gold><trigger.name> <gray>mined the last block!"} @playersNearMine
+      - money{amount=250} @trigger
+on-timer:
+  - every: 1m
+    if: [ "<mine.players> > 0" ]
+    do:
+      - money{amount=5} @playersInMine
+```
+
+### Warnings
+
+```yaml
+on-warning:
+  - at: [60s, 30s, 10s]
+    do:
+      - message{m="&b<mine.display-name> &7resets in &a<warning.time>"} @playersNearMine{d=10}
+  - at: [5s, 4s, 3s, 2s, 1s]
+    do:
+      - title{t="&c<warning.seconds>", s="&7until reset", in=0, stay=25, out=5} @playersNearMine{d=10}
+      - sound{s=block.note_block.pling, p=2} @playersNearMine{d=10}
+```
+
+Each rule runs once per countdown at each of its `at` times (a lag spike that skips seconds doesn't skip warnings).
+Only timer resets are warned about; `remaining-below` resets can't be predicted. Extra placeholders:
+`<warning.time>` (`1:30`, also `-short` `1m30s` and `-long` `1 minute 30 seconds`) and `<warning.seconds>`.
+
+### Which rules run on a break
+
+When a block breaks, RevonMines finds the step it came from: the last step of the last reset whose region
+contains the block and that could have placed it (one of the entries of a `blocks:` step matches it, see
+`match-by`; `pattern:` steps could place anything). With `replace: air`, blocks can be left over from an earlier
+step or an earlier reset, so if no step of the last reset fits, the other steps of its variants are checked, then
+the other variants in file order. A diamond block a jackpot left behind keeps its jackpot rewards after a normal
+reset. If nothing fits, the step that filled the spot last is used. Rules are then evaluated from most to least
+specific:
+
+1. the block entry it matches (for `blocks:` steps)
+2. the step
+3. the variant
+4. the mine
+
+Rules run in order. A rule with `final: true` that runs stops all further rules for that event.
+
+Blocks players placed in the mine aren't mine blocks: breaking one (while it's still the block they placed) runs no
+rules, checks no `break-requires`, gives no custom drops and doesn't lower the blocks left. Vanilla drops stay. So
+placing and breaking a block over and over doesn't farm rewards. Placed blocks are remembered until the next reset,
+also over restarts; `track-placed-blocks: false` in `config.yml` turns this off. Blocks moved by pistons, falling
+sand or explosions aren't followed.
+
+### Rules
+
+A rule is either a single line (shorthand) or an object:
+
+```yaml
+on-break:
+  # shorthand: one action line
+  - message{m="&bYou found a rare diamond block!"} @trigger
+
+  # full form
+  - match: "diamond_ore"                 # WorldEdit mask, only on pattern steps and higher levels
+    if: [ "permission{p=mines.vip}" ]    # all must hold
+    do:
+      - message{m="&6VIP bonus!"} @trigger
+      - money{amount=1000} @trigger
+    final: true
+```
+
+| Key | | |
+|---|---|---|
+| `match` | WorldEdit mask | Only blocks matching it (`on-break` and `on-place`). Not needed on block entries. |
+| `if` | list of conditions | All must hold for the rule to run. |
+| `do` | list of action lines | Run in order. |
+| `final` | boolean, default `false` | Stop evaluating further rules if this rule ran. |
+| `else` | list of action lines | Run instead of `do` when the match holds but the conditions (or the cooldown) don't. A `final` rule also stops the rest when its `else` ran. |
+| `cooldown` | duration (`30s`, `5m`) | After running, the rule doesn't run again for the same player until this much time passed (for triggers without a player, for the whole mine). Not kept over restarts. |
+| `at` | durations or percents | `on-warning`: how long before the reset (`[60s, 10s]`). `on-remaining`: percents of blocks left (`[50%, 0%]`). |
+| `every` | duration (`30s`, `5m`) | `on-timer` only: how often the rule runs. |
+
+### Action lines
+
+MythicMobs style:
+
+```
+action{arg=value,...} @targeter{arg=value} ?condition{arg=value} ?!negatedCondition
+```
+
+- **Action:** what happens. Args in `{}`; quote values with spaces, commas or braces: `m="a, b"` (`\"` escapes a
+  quote). Unquoted values may contain nested `{}`/`[]`, so item syntax works as is.
+- **Targeter:** who or where it applies to. Defaults to `@trigger`.
+- **Inline conditions:** `?cond` must hold, `?!cond` must not. Checked per target.
+- Rule-level `if:` entries are conditions (`permission{p=vip}`, negated with a leading `!`), checked for the
+  trigger. An entry that doesn't start with a name is a comparison (see "Variables and comparisons"):
+  `if: [ "<var.mine.player.blocks> % 100 == 0" ]`. All entries must hold. Within one entry, conditions can be joined
+  with `||` (or) and `&&` (and), grouped with parentheses and negated with `!`; `&&` binds tighter than `||`:
+  `"permission{p=vip} || <var.player.level> >= 10"`, `"tool{t=pickaxe} && !(chance{c=50} || permission{p=x})"`.
+  The same works in `break-requires` and drop conditions.
+- Names and argument keys are case-insensitive. Unknown actions, targeters, conditions and arguments are reported
+  when the mine loads (in the console and in `/rm info`), with the path to the line.
+
+In the mine file, lines don't need YAML quotes when they're in a `-` list (like in MythicMobs), so quotes inside
+them need no escaping:
+
+```yaml
+do:
+  - message{m="<gold>Nice find!"} @trigger
+  - 'message{m="<gold>Reward: 5 coins"} @trigger'   # wrap in '...' if the line has ": " or " #"
+```
+
+Wrap a line in `'...'` if it contains `: ` or ` #`, starts with `!`, `@`, `&` or `*`, or sits in a `[ ... ]`
+list. Inside a line, values can be quoted with `"` or `'`. RevonMines writes lines this way when it saves a file.
+
+Placeholders in args: `<trigger.name>`, `<trigger.uuid>`, `<target.name>`, `<mine.name>`, `<mine.display-name>`,
+`<var.scope.name>` (a variable, `0` if not set), `<mine.remaining>`, `<mine.total>`, `<mine.remaining-percent>`,
+`<mine.players>` (players inside the mine), `<mine.next-reset>` (`4:10`; `-short` and `-long` too; `-` without a
+timer), `<mine.next-reset-seconds>`, `<variant.name>`, `<block.type>`, `<block.x>`/`.y`/`.z`, the trigger's own
+(like `<warning.time>`; `<reset.cause>` in `on-reset`: `timer`, `remaining`, `command` or `plugin`; `<drop.item>`,
+`<drop.amount>` in `on-drop`; `<hit.number>`, `<hit.left>`, `<hit.total>` in `on-hit`), and PlaceholderAPI `%...%`
+when installed (for the target's player).
+
+In texts shown to players (`message`, `actionbar`, `title`, `warning-text`, `reset-text`, `countdown-text`,
+`break-denied`), placeholder values are plain text: tags in a value (a renamed item, a nickname) show as written
+instead of formatting the message, so players can't sneak in click events. Color codes in PlaceholderAPI values (like
+rank prefixes) still work, and `<mine.display-name>` and `<param.x>` keep their formatting. In commands, items and
+numbers, PlaceholderAPI values lose quotes, brackets, backslashes and line breaks (`"` `'` `` ` `` `\` `{` `}` `[`
+`]`), so a value a player wrote can't add JSON to a `tellraw` or components to an item; RevonMines' own placeholders
+(names, numbers) are put in as they are.
+
+Display names and the texts in `settings` can't have click events that run or suggest commands (links and copying
+still work): they are shown to everyone, and whoever may change them shouldn't get to run commands as the player
+clicking.
+
+Permissions: editing rules in the GUI needs `revonmines-admin.rules` (rules can run console commands), blocks and
+patterns with NBT (`{...}`) in `/rm set`, `/rm pattern` and the GUI need `revonmines-admin.nbt` (command blocks,
+signs with click events). Both default to op. They have their own name, so `revonmines.*` never grants them (also not
+with permission plugins that grant everything starting with `revonmines.`): they give console access and have to be
+granted on purpose. `revonmines-admin.rules.<mine>` works for one mine.
+
+When nobody triggered the event (`on-reset`), `@trigger` runs the action once without a player: console commands
+work, messages go nowhere. To message players on reset (or warn them), use `@playersNearMine` for everyone in or
+around the mine, or `@playersInMine` for only those inside it.
+
+Some targeters pick places instead of players (`@origin`, `@mineCenter`, `@randomInMine`, `@randomNear`, `@ring`).
+`particle`, `sound`, `drop`, `lightning` and console commands work there; actions for players (`message`, `give`,
+`money`, `potion`, `teleport`, `launch`, ...) skip places:
+
+```yaml
+on-break:
+  - if: [ "chance{c=1}" ]
+    do:
+      - particle{p=totem_of_undying, amount=40, spread=0.5} @origin
+      - sound{s=entity.player.levelup} @origin
+      - particle{p=dust, color=#ffd700, amount=5} @ring{r=2, amount=16}
+      - potion{effect=haste, duration=30s, level=2} @trigger
+    else:
+      - particle{p=smoke, amount=3} @origin
+```
+
+### Variables and comparisons
+
+Rules can remember numbers and text in variables. A variable's name starts with its scope:
+
+| Scope | One value per | Example |
+|---|---|---|
+| `global.` | server | `global.diamonds-found` |
+| `mine.` | mine | `mine.jackpot` |
+| `player.` | player, the same in every mine | `player.level` |
+| `mine.player.` | player in each mine | `mine.player.blocks` |
+
+Player variables belong to the action's target (in `if:`, the player who triggered the rule); without a player they
+are skipped. Variables are kept in `plugins/RevonMines/variables.yml` and survive restarts. Read them anywhere
+placeholders work with `<var.mine.jackpot>`. PlaceholderAPI: `%revonmines_var_global.x%`, `%revonmines_var_player.x%`,
+and with the mine first for mine scopes: `%revonmines_var_gold:mine.jackpot%`, `%revonmines_var_gold:mine.player.blocks%`.
+
+Math and comparisons work in `compare`, in `setvar`/`addvar` values and in number arguments (`money`, `title`
+times, ...): `+ - * / %`, parentheses, `== != < <= > >=`, `&&` (and), `||` (or), `!` (not). Text compares with
+`==` and `!=`, ignoring case (`<block.type> == diamond_ore`).
+
+```yaml
+on-break:
+  # Count every block, and fill the jackpot a little
+  - do:
+      - addvar{var=mine.player.blocks}
+      - addvar{var=mine.jackpot, amount=0.5}
+  # Every 100th block of a player in this mine
+  - if: [ "<var.mine.player.blocks> % 100 == 0" ]
+    do:
+      - message{m="<gold>That's <var.mine.player.blocks> blocks!"} @trigger
+  # A 1 in 1000 chance to win the jackpot, at most once a minute per player
+  - if: [ "chance{c=0.1}" ]
+    cooldown: 60s
+    do:
+      - money{amount=<var.mine.jackpot>} @trigger
+      - setvar{var=mine.jackpot, value=0}
+on-reset:
+  - delvar{var=mine.player.blocks, all=true}
+```
+
+### Rule library
+
+Rules used in many places can be written once in `plugins/RevonMines/rules.yml` and called from any rule line with
+`rule{r=<name>, <parameter>=<value>}`, like MythicMobs' `skill{s=...}`:
+
+```yaml
+# rules.yml
+jackpot:
+  params:                          # name: default; ~ means it must be given
+    amount: 100
+    sound: entity.player.levelup
+  cooldown: 10s
+  do:
+    - money{amount=<param.amount>} @trigger
+    - sound{s=<param.sound>} @trigger
+    - message{m="<gold><trigger.name> <gray>hit the jackpot of <gold><param.amount>!"} @playersNearMine
+announce:
+  params: [ text ]                 # a list: all must be given
+  do:
+    - message{m="<param.text>"} @playersNearMine
+cheer:                             # just actions, no parameters
+  - sound{s=entity.villager.yes} @trigger
+```
+
+```yaml
+# a mine
+on-break:
+  - if: [ "chance{c=0.1}" ]
+    do:
+      - rule{r=jackpot, amount=<var.mine.jackpot>} @trigger
+      - rule{r=announce, text="<trigger.name> found the jackpot!"}
+```
+
+- The called rule runs once per target of the line. Inside it, `@trigger` (and `<trigger.name>`, player variables,
+  `if:` and the cooldown) is that target. The block, mine and trigger placeholders stay those of the event.
+- Parameter values are filled in by the caller, for its target: `finder=<trigger.name>` passes the name of the
+  player who broke the block, even when the rule is called for others.
+- `if:`, `do:` and `cooldown:` work like in mine files (the cooldown counts per player in each mine); `match:` and
+  `at:` don't. Rules can call other rules.
+- Unknown rule names, unknown or missing parameters and `<param.x>` without a parameter `x` are reported when the
+  mines load. `/rm reload` reloads `rules.yml`.
+
+### Delays and sequences
+
+A `delay` line pauses the rule: the lines after it run that much later. The time is in ticks (20 ticks = 1 second)
+like in MythicMobs, or with a unit: `delay 20`, `delay 1.5s`, `delay 1m` (`wait` works too):
+
+```yaml
+on-break:
+  - if: [ "chance{c=0.5}" ]
+    do:
+      - title{t="<gold>Jackpot!"} @trigger
+      - delay 1s
+      - sound{s=entity.firework_rocket.launch} @trigger
+      - delay 10
+      - money{amount=500} @trigger
+```
+
+To run a rule of `rules.yml` several times, give the call `repeat` and, to space the runs out, `every`. Inside the
+rule, `<repeat.number>` counts the runs (from 1) and `<repeat.total>` is how many there are:
+
+```yaml
+# rules.yml
+countdown:
+  - title{t="<red>Resetting soon", s="<gray><repeat.number>/<repeat.total>"} @playersNearMine
+  - sound{s=block.note_block.pling} @playersNearMine
+
+# a mine
+on-warning:
+  - at: [ 5s ]
+    do:
+      - rule{r=countdown, repeat=5, every=1s}
+```
+
+- Lines after a delay see the mine and players as they are then: `<mine.remaining>` has changed, and targeters look
+  again (`@playersNearMine` finds whoever is near the mine by then). The block placeholders keep the broken block.
+- What's waiting is dropped if the player who triggered the rule leaves, the mine is deleted or `/rm reload` runs.
+- `canceldrops` can't come after a delay, and a delay line has no `@targeter` or `?conditions`.
+- A rule with a `cooldown` checks it for every run, so `repeat` on such a rule only runs it once.
+
+### Built-in components
+
+| Kind | Name | Args |
+|---|---|---|
+| Action | `message` (`msg`) | `m` (aliases `msg`, `message`, `text`) |
+| Action | `actionbar` | `m` |
+| Action | `title` | `t` (title) and/or `s` (subtitle), `in`/`stay`/`out` in ticks (default 10/40/10) |
+| Action | `sound` | `s` (sound id like `block.note_block.pling`, resource pack sounds work), `v` volume, `p` pitch (0.5-2); for a place it plays there for everyone nearby |
+| Action | `command` (`cmd`) | `c` (aliases `cmd`, `command`), `as=console\|player` (default console) |
+| Action | `give` | `item` (vanilla `/give` syntax, e.g. `diamond_sword[enchantments={sharpness:5}]`), `amount` |
+| Action | `drop` | `item`, `amount`; dropped at the block, or at the place for place targeters |
+| Action | `canceldrops` | none: no drops for this block, vanilla or custom (`on-break` only) |
+| Action | `money` | `amount` (alias `a`): `10`, `2.5`, a random amount in a range `5-20`, or negative to take money. Needs Vault and an economy plugin (like EssentialsX) |
+| Action | `skript` | `function` (alias `f`): calls a Skript function with the target player and the mine's name, then the values of `args` (comma-separated, e.g. `args="5, gold"`). Values are converted to the parameter types (player, text, number). Needs Skript 2.15 or newer |
+| Action | `setvar` | `var`, `value`: math is worked out (`value="<var.mine.x> * 2"`, quoted because of the spaces), anything else is stored as text (`value=<trigger.name>`) |
+| Action | `addvar` | `var`, `amount` (default 1, negative to subtract, math works). A variable that isn't a number counts as 0 |
+| Action | `delvar` | `var`; `all=true` removes a `player.`/`mine.player.` variable for every player |
+| Action | `rule` (`call`) | `r`: a rule of `rules.yml`, plus its parameters (see "Rule library"); `repeat` (1-1000) and `every` (a time) run it several times |
+| Action | `delay` (`wait`) | `t`: ticks or a time like `2s`; the lines after it run that much later. Short form: `delay 20` |
+| Action | `particle` | `p` (particle id like `flame`, `happy_villager`, `dust`), `amount` (default 10), `spread` (default 0.3), `speed`; `color=#ff8800` and `size` for `dust` (`to=` for `dust_color_transition`), `block=` for block particles (default: the broken block), `item=` for `item`. At the target: a player's body, or the place |
+| Action | `potion` | `effect` (like `speed`, `haste`, `night_vision`), `duration` (ticks or a time, default 10s), `level` (default 1), `particles=false`; `remove=true` takes the effect away |
+| Action | `teleport` (`tp`) | `to=origin` (where the event happened), `to=center` (the mine's middle), `to=out` (out of the mine like after a reset), or `x`, `y`, `z` (`~` and `~5` are relative to the player), `world`, `yaw`, `pitch` |
+| Action | `launch` (`velocity`) | `x`, `y`, `z` (added to the player's speed, -10 to 10), `forward` (where they look), `away` (away from the origin) |
+| Action | `lightning` | at the target; only the effect unless `damage=true` |
+| Targeter | `@trigger` | the player that caused the event |
+| Targeter | `@playersInMine` | players inside any region of the mine (not players standing on top of it) |
+| Targeter | `@playersNearMine` (`@pnm`) | `d` (default 10): players inside the mine or within `d` blocks of any region's bounding box |
+| Targeter | `@playersInRadius` (`@pir`) | `r` (default 10), around the broken block, or the center of the reset area |
+| Targeter | `@origin` (`@block`) | the place where the event happened: the middle of the broken or placed block, the player for `on-enter`/`on-leave`, the mine's middle for the rest |
+| Targeter | `@mineCenter` (`@center`) | the middle of the mine (of the area the last reset filled) |
+| Targeter | `@randomInMine` (`@rim`) | `amount` (default 1, max 200): random blocks in the mine; `air=true` only picks mined-out (air) blocks |
+| Targeter | `@randomNear` (`@rnear`) | `amount` (default 1), `r` (default 5): random places within `r` blocks of the origin |
+| Targeter | `@ring` | `amount` (default 12), `r` (default 3): places in a flat circle around the origin |
+| Condition | `permission` (`perm`) | `p` |
+| Condition | `chance` | `c` (0-100) |
+| Condition | `resetcause` (`cause`) | `c`: `timer`, `remaining`, `command` or `plugin`, several comma-separated in quotes. Only in `on-reset` |
+| Condition | `enchant` (`enchantment`) | `e` (e.g. `silk_touch`, `fortune`, datapack enchantments as `ns:id`), `min` (default 1), `max`: the tool in the main hand has it at that level |
+| Condition | `tool` | `t`/`type`: `pickaxe`, `axe`, `shovel`, `hoe`, `sword`, `hand` (empty hand), an item id (`shears`) or an item tag (`#minecraft:pickaxes`); several comma-separated in quotes (`type="pickaxe,shears"`) |
+| Condition | `compare` (`check`) | `v`: a comparison like `"<var.player.level> >= 5"`; in `if:` it can be written without `compare{...}` |
+| Condition | `holding` | `item` (vanilla syntax; without `[...]` only the type must match, with `[...]` the item must match exactly), `hand=main\|off\|any` (default main) |
+
+Examples: `break-requires: [ "tool{type=pickaxe}", "enchant{e=efficiency, min=3}" ]` (v2's min-efficiency),
+`if: [ "enchant{e=silk_touch}" ]` / `if: [ "!enchant{e=silk_touch}" ]` for Silk Touch rewards.
+
+Other plugins can register actions, targeters and conditions through `RevonMines#getRuleRegistry()` in their
+`onEnable`.
+
+### Events for other plugins
+
+In `net.revon.revonmines.api.event`, all on the main thread:
+
+| Event | When | Cancelling |
+|---|---|---|
+| `RevonMineResetEvent` | before a reset; `getCause()` | skips the reset (a timer reset waits a full timer cycle) |
+| `RevonMineResetCompleteEvent` | after the reset and its `on-reset` rules; `getVariants()`, `getBlocks()` | - |
+| `RevonMineBlockBreakEvent` | a player breaks a mine block, before `on-break` rules and custom drops; `getBreakEvent()` | skips the rules and drops (the block still breaks) |
+
+Other plugins reset a mine with `RevonMines.getInstance().getResetter().reset(mine, ResetCause.PLUGIN)`.
+
+### Skript
+
+With Skript 2.15 or newer installed, RevonMines adds this syntax. An unsupported Skript version only turns it off,
+with a line in the console.
+
+| Kind | Syntax |
+|---|---|
+| Event | `on mine reset [of %strings%]` (cancellable), `on mine reset complete [of %strings%]`, `on mine block break [in %strings%]` (cancellable: skips the rules and drops). `event-string` is the mine's name; the break event also has `event-player` and `event-block` |
+| Effect | `reset mine %strings%` (reset cause `plugin`) |
+| Expression | `reset cause` (in the reset events), `blocks left in mine %string%`, `total blocks in mine %string%`, `percent left in mine %string%`, `time until reset of mine %string%` (none without a timer), `all mines` |
+| Condition | `%locations% is in mine %string%`, `%locations% is not in mine %string%` |
+
+From a mine's rules, `skript{function=reward, args="5"}` calls for example
+`function reward(p: player, mine: text, n: number)`.
+
+## Language system
+
+**Files.** One file per language in `plugins/RevonMines/lang/` (`en.yml`, `de.yml`, ...), grouped by area
+(`command`, `gui`, `mine`, `error`). The bundled files are copied once; edits are never overwritten. After a
+plugin update, new keys are added with their default text, and texts the admin never changed get the new default
+(the plugin remembers which defaults it gave the file in `data/lang-defaults/<lang>.yml`; the previous file is kept
+as `<lang>.yml.old`). `/rm reload` re-reads the files and lists problems.
+
+**Lookup.** A key is looked up in the player's language, then the server's `language`, then the bundled English
+text, so a missing or broken key never shows up as a raw key. `language: auto` uses each player's client language
+when a file for it exists.
+
+**Texts.** MiniMessage (`<gold>`, `<gradient:...>`, hover/click), with `&` color codes still accepted. Named
+placeholders (`<mine>`, `<player>`, `<time>`) instead of `{0}`. `<prefix>` inserts the prefix, defined once per
+language. Lore and other multi-line texts are YAML lists. A `custom:` section holds the server's own keys.
+
+**In rules.** `<lang:key>` inserts a language text in any rule line, e.g. `message{m="<lang:custom.vip-bonus>"}`,
+translated for each target player.
+
+**Mine messages, four layers.** The built-in mine messages (warning, reset message, countdown) are switched on
+with settings (below) and their text is found in this order:
+
+1. the mine's own `settings` (`warning-text`, `reset-text`, `countdown-text`), for that mine only
+2. `mine-defaults.settings` in `config.yml`, for all mines, the same text for every player
+3. the language file (`mine.warning`, `mine.reset`, `mine.countdown`), translated per player
+4. the bundled English text
+
+So changing one message for everyone is a single line in `mine-defaults`; translating it means editing the
+language files.
+
+**Message switches.** Off by default, so a new mine doesn't start broadcasting:
+
+```yaml
+settings:
+  warnings: false              # chat countdown before a reset
+  warning-times: [60s, 20s, 5s]
+  reset-message: false         # "<mine> has been reset!"
+  countdown: none              # actionbar, bossbar or none
+  broadcast-distance: 10       # players within this many blocks of the mine see them
+  # warning-text, reset-text, countdown-text: optional texts (layer 1/2 above)
+```
+
+One switch in `mine-defaults` turns a message on for every mine, the same switch in a mine's `settings` for one
+mine. `on-warning`/`on-reset` stay for anything beyond that (titles, sounds, commands) and run in addition.
+
+**Times.** Every time in a message comes in three styles: `<time>` is a clock (`7:45`, `1:02:03`, just `5` under a
+minute), `<time-short>` uses the unit letters from `time.short.*` (`7m45s`), `<time-long>` the words from
+`time.long.<unit>.*` (`7 minutes 45 seconds`). Each unit has a text per number (`1`), per range (`2-4`) or for `other` numbers, with `<n>` for the
+number, so languages with several plural forms can be translated. `/rm timer` takes the short style (`7m30s`).
+
+**Counts.** A number placeholder also picks the word that fits it: `<count> <count:rule:rules>` is "1 rule" or
+"5 rules". Languages with more forms give them per number or range, the last one for all other numbers:
+`<count:'1=reguła':'2-4=reguły':'reguł'>`.
+
+**In code.** `lang/Message` constants declare each key with its placeholder names (`of("command.reset.success",
+"mine")`); call sites pass arguments in that order. A unit test checks every key exists in every bundled
+language and uses all its placeholders.
+
+## Migrations
+
+Each file has `format-version`. On load, older files are upgraded step by step by migrators, after backing up
+the original.
+
+Mine files of CataMines 2 (a `Mine:` section) are converted when the mines load (on startup, or `/rm reload <mine>`
+for a file put there later). The original is kept in `mines/v2-backup/`. A name with characters that aren't allowed
+anymore (spaces) gets `_` instead. What carries over:
+
+| CataMines 2 | Now |
+|---|---|
+| region | cuboid region `main` |
+| composition | variant `main` with one `blocks:` step; the chances are the weights. Blocks with chance 0 are left out. A block type that is in the list more than once gets `match-by: states` on those entries |
+| replace mode | `replace: air` on the step |
+| loot table | `drops:` of the block, with chance, amount and fortune. "Add loot table" keeps the vanilla drops. Items with a name, lore, enchantments and the like are saved in the item library (`items.yml`) as `@<mine>_<block>_<n>`, so they keep working after Minecraft updates |
+| reset mode, delay, percentage | `reset.timer` and/or `reset.remaining-below` (0% becomes 0.1%) |
+| stopped | no `reset:` (the mine only resets by command) |
+| teleport players, reset location | `settings.reset-teleport: top` or `location` with `reset-teleport-location` |
+| warn, warn seconds, warn distance | `warnings`, `reset-message`, `warning-times`, `broadcast-distance` |
+| warn global | a very large `broadcast-distance` (all players in the mine's world) |
+| hotbar | `countdown: actionbar` |
+| own messages | `warning-text`, `reset-text`, `countdown-text`; `%mine%`, `%cm%`, `%seconds%`, `/n` and the like become `<mine>`, `<prefix>`, `<time>`, `<newline>`; "default" uses the language file |
+| minimum Efficiency level | `break-requires: enchant{e=efficiency, min=N}` |
+
+The mine's own teleport location isn't taken over (`/rm teleport` goes to the top of the mine). Anything that
+doesn't carry over exactly is listed in the console for that mine. The old `config.yml` and language files aren't
+converted.
+
+## Build order
+
+Status: phases 1-5 are done and the old code is gone (commands, the GUI, `/rm region` and `/rm pattern`). Phase 6
+has Vault (`money`), the reset cause, the Bukkit events and the Skript integration (syntax and the `skript`
+action). v2 parity: settings, warnings, reset teleport, tool conditions, drops, item library, `mine-defaults`, the
+language system and message switches are done (phase 4b, see "Language system"). The GUI is built (mine list,
+mine menu, settings, regions, variants, steps, block lists, patterns, drops and their conditions, roll modes,
+schematic rotation, rules at every level).
+
+Without FAWE, resets are spread over ticks (`reset-ms-per-tick` in config.yml, 16x16x16 sections, step after
+step; schematic pastes in one go). The chunks of the next sections are loaded in the background and held until
+the reset is done; players are moved out of a section as soon as it's filled. Drop roll modes, variables,
+comparisons, rule cooldowns, the rule library, delays and repeats, the triggers `on-place`, `on-enter`, `on-leave`,
+`on-remaining` and `on-timer`, condition logic (`||`, `&&`, `!`, parentheses) with `else:`, place targeters and
+effect actions, and placed-block tracking (phase 7) are done, and so is the v2 migrator (phase 8). Block entries
+have `match-by` (type, states or nbt), `hardness` and `hits` (with `on-hit` and `hit-display`). Mines and variants
+can set their menu `icon`.
+
+Polish before release: the default texts, config comments and this document were reviewed for consistent wording,
+and counts use singular and plural forms.
+
+Open smaller items: a command for adding variants and steps with blocks (covered by the GUI).
+
+1. **Model and file format.** Plain data classes for mines, regions, variants, steps, block entries and roll
+   modes; load/save this format with clear errors (file, path, reason). No WorldEdit in the model, so it can be
+   unit tested.
+2. **Reset engine.** Turn regions/steps into WorldEdit operations, roll variants, run steps in order. Remember
+   which step filled each region (for rule lookup) and count blocks left. FAWE: async. WorldEdit: main thread,
+   spread over ticks for large mines.
+3. **Reset conditions.** Timer and remaining-below, manual reset.
+4. **Commands on the new core.** Targets (`mine:region`, `mine:variant:step`), create/set/redefine/delete,
+   undo. Then a basic GUI for the simple case (one region, one variant, one `blocks:` step).
+   - 4b. **Language system and message switches** (before the GUI), see "Language system".
+5. **Rule engine.** Action-line parser (from the existing reward parser), `on-break`/`on-reset`, evaluation
+   order and `final`, placeholders, the built-in components above.
+6. **Integrations.** Vault, PlaceholderAPI, Bukkit events (`RevonMineBlockBreakEvent`, `RevonMineResetEvent`),
+   then the optional Skript addon and `skript{function=...}` action.
+7. **Extras.** Roll modes for drops (e.g. exactly one item of a list), more triggers, the block health
+   mechanic, tracking blocks players place inside a mine until the next reset (ignored for rules and the
+   blocks-left count, so place-and-break can't farm rewards).
+8. **v2 migrator.**

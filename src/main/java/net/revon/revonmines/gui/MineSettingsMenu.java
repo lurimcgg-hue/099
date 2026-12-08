@@ -1,0 +1,252 @@
+package net.revon.revonmines.gui;
+
+import net.revon.revonmines.RevonMines;
+import net.revon.revonmines.lang.Lang;
+import net.revon.revonmines.lang.Message;
+import net.revon.revonmines.model.MineDefinition;
+import net.revon.revonmines.model.MineSettings;
+import net.revon.revonmines.model.yaml.Durations;
+import net.revon.revonmines.runtime.Mine;
+import net.revon.revonmines.utils.undo.UndoManager;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.inventory.ItemStack;
+import org.jetbrains.annotations.Nullable;
+
+import java.io.IOException;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.UnaryOperator;
+import java.util.logging.Level;
+
+/**
+ * A mine's settings (v2's flags menu): message switches, their times and distance, where players go on a reset and
+ * where drops go. Switches glint when on. Left click changes, right click goes back to the default from
+ * {@code config.yml}. Needs {@code revonmines.settings}; changes can be undone with {@code /rm undo}.
+ */
+public final class MineSettingsMenu extends Menu {
+
+    private final String name;
+
+    public MineSettingsMenu(RevonMines plugin, Player player, Menu parent, String name) {
+        super(plugin, player, parent);
+        this.name = name;
+    }
+
+    @Override
+    protected Component title() {
+        return Message.GUI_TITLE_SETTINGS.component(player, name);
+    }
+
+    @Override
+    protected void draw() {
+        Optional<Mine> found = plugin.getMineRegistry().get(name);
+        if (found.isEmpty()) {
+            Bukkit.getScheduler().runTask(plugin, () -> new MineListMenu(plugin, player).open());
+            return;
+        }
+        Mine mine = found.get();
+        MineSettings own = mine.definition().settings();
+        MineSettings effective = plugin.getResetter().effective(mine).settings();
+
+        // ---- Messages ----
+        set(10, toggle(Material.BELL, Icons.SETTINGS_WARNINGS, effective.warnings(), own.warnings()),
+                type -> edit("warnings", s -> s.withWarnings(flip(type, effective.warnings()))));
+        set(12, Icons.item(Material.CLOCK, Icons.SETTINGS_WARNING_TIMES, player, times(effective.warningTimes()),
+                source(own.warningTimes())), type -> {
+            if (type.isRightClick()) {
+                edit("warning-times default", s -> s.withWarningTimes(null));
+            } else if (allowed("settings", name)) {
+                ChatInput.ask(plugin, player, Message.GUI_PROMPT_WARNING_TIMES, answer -> {
+                    List<Duration> times = parseTimes(answer);
+                    if (times == null)
+                        Message.GUI_INVALID_TIMES.send(player, answer);
+                    else
+                        edit("warning-times " + answer, s -> s.withWarningTimes(times.isEmpty() ? null : times));
+                    reopenLater();
+                }, this::reopenLater);
+            }
+        });
+        MineSettings.Countdown countdown = effective.countdown() == null ? MineSettings.Countdown.NONE
+                : effective.countdown();
+        set(14, Icons.glow(Icons.item(countdown == MineSettings.Countdown.BOSSBAR ? Material.DRAGON_HEAD
+                : Material.OAK_SIGN, Icons.SETTINGS_COUNTDOWN, player, countdown(player, countdown),
+                source(own.countdown())), countdown != MineSettings.Countdown.NONE), type -> edit("countdown", s -> s.withCountdown(type.isRightClick() ? null
+                : MineSettings.Countdown.values()[(countdown.ordinal() + 1) % MineSettings.Countdown.values().length])));
+        set(16, toggle(Material.PAPER, Icons.SETTINGS_RESET_MESSAGE, effective.resetMessage(), own.resetMessage()),
+                type -> edit("reset-message", s -> s.withResetMessage(flip(type, effective.resetMessage()))));
+
+        double distance = effective.broadcastDistance() == null ? 0 : effective.broadcastDistance();
+        set(28, Icons.item(Material.SPYGLASS, Icons.SETTINGS_DISTANCE, player, MineMenus.number(distance),
+                source(own.broadcastDistance())), type -> {
+            if (type == ClickType.DROP || type == ClickType.CONTROL_DROP) {
+                edit("broadcast-distance default", s -> s.withBroadcastDistance(null));
+                return;
+            }
+            Double value = switch (type) {
+                case LEFT -> distance + 1;
+                case RIGHT -> Math.max(0, distance - 1);
+                case SHIFT_LEFT -> distance + 5;
+                case SHIFT_RIGHT -> Math.max(0, distance - 5);
+                default -> null; // other clicks (middle, number keys) do nothing
+            };
+            if (value != null)
+                edit("broadcast-distance " + MineMenus.number(value), s -> s.withBroadcastDistance(value));
+        });
+
+        // ---- Settings ----
+        MineSettings.ResetTeleport mode = effective.resetTeleport();
+        set(30, Icons.item(Material.ENDER_EYE, Icons.SETTINGS_TELEPORT, player, modeText(mode, effective),
+                source(own.resetTeleport())), type -> {
+            if (type.isRightClick()) {
+                edit("reset-teleport default", s -> s.withResetTeleport(null, null));
+                return;
+            }
+            switch (mode == null ? MineSettings.ResetTeleport.TOP : mode) {
+                case TOP -> edit("reset-teleport none", s -> s.withResetTeleport(MineSettings.ResetTeleport.NONE,
+                        null));
+                case NONE -> {
+                    Location at = player.getLocation();
+                    MineSettings.Position here = new MineSettings.Position(at.getWorld().getName(),
+                            round(at.getX()), round(at.getY()), round(at.getZ()), Math.round(at.getYaw()),
+                            Math.round(at.getPitch()));
+                    edit("reset-teleport location", s -> s.withResetTeleport(MineSettings.ResetTeleport.LOCATION,
+                            here));
+                }
+                case LOCATION -> edit("reset-teleport top", s -> s.withResetTeleport(MineSettings.ResetTeleport.TOP,
+                        null));
+            }
+        });
+        boolean inventory = effective.dropsTo() == MineSettings.DropsTo.INVENTORY;
+        set(32, Icons.item(inventory ? Material.CHEST : Material.GRASS_BLOCK, Icons.SETTINGS_DROPS_TO, player,
+                (inventory ? Message.GUI_DROPS_INVENTORY : Message.GUI_DROPS_GROUND).component(player),
+                source(own.dropsTo())), type -> edit("drops-to", s -> s.withDropsTo(type.isRightClick() ? null
+                : inventory ? MineSettings.DropsTo.GROUND : MineSettings.DropsTo.INVENTORY)));
+        MineSettings.HitDisplay display = effective.hitDisplay() == null ? MineSettings.HitDisplay.TEXT
+                : effective.hitDisplay();
+        set(34, Icons.item(switch (display) {
+                    case BOSSBAR -> Material.DRAGON_HEAD;
+                    case ACTIONBAR -> Material.OAK_SIGN;
+                    default -> Material.NAME_TAG;
+                }, Icons.SETTINGS_HIT_DISPLAY, player, (switch (display) {
+                    case TEXT -> Message.GUI_HIT_DISPLAY_TEXT;
+                    case BOSSBAR -> Message.GUI_HIT_DISPLAY_BOSSBAR;
+                    case ACTIONBAR -> Message.GUI_HIT_DISPLAY_ACTIONBAR;
+                    case NONE -> Message.GUI_HIT_DISPLAY_NONE;
+                }).component(player), source(own.hitDisplay())), type -> edit("hit-display", s -> s.withHitDisplay(
+                        type.isRightClick() ? null : MineSettings.HitDisplay.values()[(display.ordinal() + 1)
+                                % MineSettings.HitDisplay.values().length])));
+
+        // ---- Who may mine ----
+        List<String> requires = effective.breakRequiresOrEmpty();
+        set(39, Icons.glow(Icons.item(Material.IRON_PICKAXE, Icons.SETTINGS_BREAK_REQUIRES, player, requires.size(),
+                source(own.breakRequires())), !requires.isEmpty()), type -> {
+            if (type.isRightClick())
+                edit("break-requires default", s -> s.withBreakRequires(null));
+            else
+                breakRequires(effective.breakRequires());
+        });
+        String denied = effective.activeBreakDenied();
+        set(41, Icons.item(Material.OAK_SIGN, Icons.SETTINGS_BREAK_DENIED, player,
+                denied == null ? Message.GUI_SETTING_NONE.component(player)
+                        : Lang.get().parseSettingText(denied, player), source(own.breakDenied())), type -> {
+            if (type.isRightClick()) {
+                edit("break-denied default", s -> s.withBreakDenied(null));
+            } else if (allowed("settings", name)) {
+                ChatInput.ask(plugin, player, Message.GUI_PROMPT_BREAK_DENIED, answer -> {
+                    String text = answer.equalsIgnoreCase("none") ? "" : answer;
+                    edit("break-denied", s -> s.withBreakDenied(text));
+                    reopenLater();
+                }, this::reopenLater);
+            }
+        });
+    }
+
+    /**
+     * The conditions to mine here. The mine gets its own list on the first change, starting from the default's
+     * lines, so editing never loses them.
+     */
+    private void breakRequires(@Nullable List<String> current) {
+        List<String> start = current == null ? List.of() : current;
+        LinesMenu.Kind kind = new LinesMenu.Kind(Message.GUI_TITLE_BREAK_REQUIRES.component(player, name),
+                Icons.CONDITION_ADD, Message.GUI_PROMPT_CONDITION, 0, null, "settings");
+        new LinesMenu(plugin, player, this, name, kind, "break-requires",
+                d -> d.settings().breakRequires() != null ? d.settings().breakRequires() : start,
+                (d, lines) -> d.withSettings(d.settings().withBreakRequires(lines))).open();
+    }
+
+    private ItemStack toggle(Material material, Icons.Icon icon, @Nullable Boolean value, @Nullable Boolean own) {
+        boolean on = MineSettings.on(value);
+        return Icons.glow(Icons.item(material, icon, player,
+                (on ? Message.GUI_ON : Message.GUI_OFF).component(player), source(own)), on);
+    }
+
+    /** How the countdown is shown, as menu text (also used by the mine menu). */
+    static Component countdown(Player viewer, @Nullable MineSettings.Countdown mode) {
+        return (switch (mode == null ? MineSettings.Countdown.NONE : mode) {
+            case ACTIONBAR -> Message.GUI_COUNTDOWN_ACTIONBAR;
+            case BOSSBAR -> Message.GUI_COUNTDOWN_BOSSBAR;
+            case NONE -> Message.GUI_COUNTDOWN_NONE;
+        }).component(viewer);
+    }
+
+    /** Changes the mine's own settings, saves them and records undo. */
+    private void edit(String what, UnaryOperator<MineSettings> change) {
+        editMine(name, "settings", what, mine -> mine.withSettings(change.apply(mine.settings())));
+    }
+
+    /** Left click flips the current value; right click goes back to the default (null). */
+    private static @Nullable Boolean flip(ClickType type, @Nullable Boolean current) {
+        return type.isRightClick() ? null : !MineSettings.on(current);
+    }
+
+    /** Whether the value is the mine's own or the default from config.yml. */
+    private Component source(@Nullable Object own) {
+        return (own != null ? Message.GUI_SOURCE_MINE : Message.GUI_SOURCE_DEFAULTS).component(player);
+    }
+
+    private String times(@Nullable List<Duration> times) {
+        if (times == null || times.isEmpty())
+            return "-";
+        return String.join(", ", times.stream().map(t -> Lang.get().time(t.toSeconds(), "short", player)).toList());
+    }
+
+    private Component modeText(@Nullable MineSettings.ResetTeleport mode, MineSettings settings) {
+        if (mode == MineSettings.ResetTeleport.NONE)
+            return Message.GUI_TELEPORT_NONE.component(player);
+        if (mode == MineSettings.ResetTeleport.LOCATION && settings.resetTeleportLocation() != null) {
+            MineSettings.Position p = settings.resetTeleportLocation();
+            return Message.GUI_TELEPORT_LOCATION.component(player, p.world() + " " + MineMenus.number(p.x()) + " "
+                    + MineMenus.number(p.y()) + " " + MineMenus.number(p.z()));
+        }
+        return Message.GUI_TELEPORT_TOP.component(player);
+    }
+
+    /** "60s, 20s, 5s" → durations; "default" → empty (back to the default); null if invalid. */
+    static @Nullable List<Duration> parseTimes(String input) {
+        if (input.equalsIgnoreCase("default"))
+            return List.of();
+        List<Duration> times = new ArrayList<>();
+        for (String part : input.split("[,\\s]+")) {
+            if (part.isBlank())
+                continue;
+            String time = part.chars().allMatch(Character::isDigit) ? part + "s" : part;
+            Optional<Duration> parsed = Durations.parse(time);
+            if (parsed.isEmpty() || parsed.get().isZero())
+                return null;
+            times.add(parsed.get());
+        }
+        return times.isEmpty() ? null : times;
+    }
+
+    private static double round(double value) {
+        return Math.round(value * 10) / 10.0;
+    }
+}
